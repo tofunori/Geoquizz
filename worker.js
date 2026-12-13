@@ -5,6 +5,9 @@ import COMMON from "./common.txt";
 import STYLE from "./style.txt";
 import BUILD from "./build.txt";
 import CORRIGE from "./corrige.html";
+import EVAL from "./eval.html";
+import EVALPROF from "./evalprof.html";
+import EVALQ from "./evalq.js";
 
 const CLIMAT = {
   "Trois-Rivières (Québec)": { t: [-9.9, -8.5, -3.1, 4.6, 12.6, 18.1, 20.9, 19.9, 15.5, 8.5, 1.8, -5.3], p: [83.1, 65.9, 76.3, 87.3, 83.4, 104.5, 124.5, 95.7, 96.9, 100.5, 88.0, 94.7], src: "Environnement et Changement climatique Canada, normales 1991 à 2020" },
@@ -164,14 +167,19 @@ const QUIZZES = {
   noel: { title: "Spécial Noël", desc: "Père Noël, solstice et traditions, pour le party des Fêtes", questions: Q8 },
   enviro: { title: "Sciences de l'environnement", desc: "Biomes, biodiversité, climat et télédétection", questions: Q9 }
 };
+// Quiz notés en classe : evalq.js (privé, hors du dépôt public) + un quiz d'essai fait de questions publiques.
+const EVALZ = { essai: { title: "Quiz d'essai (non noté)", desc: "Pour tester le mode évaluation avec la classe", questions: [Q1[0], Q2[1], Q3[2], Q4[3], Q1[3], Q7[1], Q9[2], Q9[5]] }, ...EVALQ };
 const assetsOf = (qs) => { const m = {}; for (const q of qs) { const a = q.topo || q.sat; if (a) m[a.key] = { kind: q.topo ? "topo" : "sat", ...a }; } return Object.values(m); };
-const ASSETS = Object.values(QUIZZES).flatMap((z) => assetsOf(z.questions));
+const ASSETS = [...Object.values(QUIZZES), ...Object.values(EVALZ)].flatMap((z) => assetsOf(z.questions));
 const ALPHA = "BCDFGHJKMNPQRSTVWXZ";
 const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ALPHA[b % ALPHA.length]).join("");
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function distKm(a, b, c, d) { const R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y)); }
 const page = (body, type) => new Response(body, { headers: { "content-type": type + "; charset=utf-8", "cache-control": "no-cache" } });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+
+const pinOk = (env, pin) => !!env.HOST_PIN && String(pin || "").trim().toLowerCase() === env.HOST_PIN.toLowerCase();
+const fullQ = (q) => ({ ...q, data: q.thema ? SA : undefined, clim: q.ville ? { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p } : undefined });
 
 export default {
   async fetch(req, env) {
@@ -182,6 +190,32 @@ export default {
     if (u.pathname === "/common.js") return page(COMMON, "text/javascript");
     if (u.pathname === "/style.css") return page(STYLE, "text/css");
     if (u.pathname === "/build.js") return page(BUILD, "text/javascript");
+    if (u.pathname === "/e") return page(EVAL, "text/html");
+    if (u.pathname === "/evaluation") return page(EVALPROF, "text/html");
+    if (u.pathname === "/api/eval/quizzes" && req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
+      return json(Object.entries(EVALZ).map(([id, z]) => ({ id, title: z.title, desc: z.desc, n: z.questions.length, assets: assetsOf(z.questions), kinds: z.questions.map((q) => q.kind) })));
+    }
+    if (u.pathname === "/api/eval/new" && req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
+      if (!EVALZ[b.quiz]) return json({ error: "quiz" }, 400);
+      const allow = Array.isArray(b.allow) ? [...new Set(b.allow.map((x) => String(x).trim()).filter((x) => /^\d{1,8}$/.test(x)))].slice(0, 300) : [];
+      const mins = Math.min(60, Math.max(1, Number(b.mins) || 10));
+      for (let k = 0; k < 6; k++) {
+        const code = rid(4), key = rid(16);
+        const r = await env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz, mins, allow }) });
+        if (r.ok) return json({ code, key });
+      }
+      return json({ error: "busy" }, 503);
+    }
+    if (u.pathname.startsWith("/api/eval/") && req.method === "POST") {
+      const op = u.pathname.slice(10), b = await req.json().catch(() => ({}));
+      const code = String(b.code || "").toUpperCase();
+      if (!/^[A-Z]{4}$/.test(code) || !/^[a-z]+$/.test(op)) return json({ error: "code" }, 400);
+      return env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/" + op, { method: "POST", body: JSON.stringify(b) });
+    }
     if (u.pathname.startsWith("/a/")) {
       const key = u.pathname.slice(3);
       if (!ASSETS.some((a) => a.key === key)) return json({ error: "inconnu" }, 404);
@@ -195,8 +229,9 @@ export default {
     if (u.pathname === "/api/quizzes") return json(Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, n: z.questions.length, assets: assetsOf(z.questions) })));
     if (u.pathname === "/api/corrige" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
-      if (!env.HOST_PIN || String(b.pin || "").trim().toLowerCase() !== env.HOST_PIN.toLowerCase()) return json({ error: "pin" }, 403);
-      return json(Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, assets: assetsOf(z.questions), questions: z.questions.map((q) => ({ ...q, data: q.thema ? SA : undefined, clim: q.ville ? { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p } : undefined })) })));
+      if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
+      const list = (Z, ev) => Object.entries(Z).map(([id, z]) => ({ id: ev ? "note-" + id : id, eval: ev, title: z.title, desc: z.desc, assets: assetsOf(z.questions), questions: z.questions.map(fullQ) }));
+      return json([...list(QUIZZES, false), ...list(EVALQ, true)]);
     }
     if (u.pathname === "/api/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
@@ -228,6 +263,7 @@ export class Room extends DurableObject {
       const v = await this.ctx.storage.get(k);
       return v ? new Response(v.b, { headers: { "content-type": v.t, "cache-control": "public, max-age=604800" } }) : json({ error: "absent" }, 404);
     }
+    if (u.hostname === "ev") return this.evOp(u.pathname.slice(1), await req.json().catch(() => ({})));
     const S = await this.load();
     if (u.pathname === "/init") {
       if (S) return json({ error: "exists" }, 409);
@@ -246,7 +282,73 @@ export class Room extends DurableObject {
     if (host) pair[1].send(JSON.stringify(this.view()));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
-  async alarm() { for (const ws of this.ctx.getWebSockets()) try { ws.close(1000, "fin"); } catch (e) { } await this.ctx.storage.deleteAll(); this.S = null; }
+  // ---------- Mode évaluation (quiz notés) ----------
+  // Aucun nom : seulement un code étudiant en chiffres. Le prof télécharge les résultats, puis efface tout.
+  async evOp(op, b) {
+    if (this.E === undefined) this.E = (await this.ctx.storage.get("E")) || null;
+    const E = this.E, now = Date.now();
+    const out = async (o, st = 200) => { if (this.dirty) { await this.ctx.storage.put("E", this.E); this.dirty = false; } return json(o, st); };
+    if (op === "init") {
+      if (E) return json({ error: "exists" }, 409);
+      this.E = { code: b.code, key: b.key, quiz: b.quiz, mins: b.mins, allow: b.allow || [], phase: "lobby", t0: 0, ends: 0, created: now, st: {} };
+      await this.ctx.storage.put("E", this.E); await this.ctx.storage.setAlarm(now + 24 * 3600 * 1000);
+      return json({ ok: true });
+    }
+    if (!E) return json({ error: "inconnu" }, 404);
+    const Z = EVALZ[E.quiz], QS = Z.questions;
+    if (E.phase === "open" && now > E.ends + 5000) { E.phase = "closed"; for (const s of Object.values(E.st)) if (!s.done) { s.done = true; s.at = E.ends; } this.dirty = true; }
+    if (["state", "start", "more", "close", "unlock", "export", "wipe"].includes(op)) {
+      if (b.key !== E.key) return json({ error: "cle" }, 403);
+      if (op === "start" && E.phase === "lobby") { E.phase = "open"; E.t0 = now; E.ends = now + E.mins * 60000; this.dirty = true; }
+      else if (op === "more" && E.phase === "open") { E.ends += 60000; this.dirty = true; }
+      else if (op === "close" && E.phase !== "closed") { E.phase = "closed"; if (!E.ends || E.ends > now) E.ends = now; for (const s of Object.values(E.st)) if (!s.done) { s.done = true; s.at = now; } this.dirty = true; }
+      else if (op === "unlock" && E.st[b.sid]) { E.st[b.sid].tok = null; this.dirty = true; }
+      else if (op === "wipe") { await this.ctx.storage.deleteAll(); this.E = null; return json({ ok: true }); }
+      const head = { code: E.code, quiz: E.quiz, title: Z.title, n: QS.length, mins: E.mins, phase: E.phase, ends: E.ends, now, allow: E.allow.length, created: E.created };
+      if (op === "export") {
+        const rows = Object.entries(E.st).map(([sid, s]) => {
+          const pts = QS.map((q, i) => (s.ans[i] ? Math.round(s.ans[i].p * 100) / 100 : 0));
+          return { sid, pts, total: Math.round(pts.reduce((a, x) => a + x, 0) * 100) / 100, nans: Object.keys(s.ans).length, done: s.done, at: s.at };
+        });
+        return out({ ...head, kinds: QS.map((q) => q.kind), missing: E.allow.filter((x) => !E.st[x]), rows });
+      }
+      const list = Object.entries(E.st).map(([sid, s]) => ({ sid, nans: Object.keys(s.ans).length, done: s.done, locked: !!s.tok, seen: s.seen }));
+      return out({ ...head, list, missing: E.allow.filter((x) => !E.st[x]) });
+    }
+    // Côté étudiant
+    const sid = String(b.sid || "").trim();
+    if (!/^\d{1,8}$/.test(sid)) return json({ error: "Ton code étudiant contient seulement des chiffres." }, 400);
+    let s = E.st[sid];
+    if (op === "join") {
+      if (E.allow.length && !E.allow.includes(sid)) return json({ error: "Ce code étudiant n'est pas sur la liste. Vérifie-le." }, 403);
+      if (!s) {
+        if (Object.keys(E.st).length >= 300) return json({ error: "Le quiz est plein." }, 403);
+        const order = shuffle(QS.map((q, i) => i)), opts = {};
+        QS.forEach((q, i) => { if (q.type === "qcm") opts[i] = shuffle(q.choices); else if (q.type === "climat") opts[i] = shuffle([q.ville, ...shuffle(Object.keys(CLIMAT).filter((v) => v !== q.ville)).slice(0, 3)]); });
+        s = E.st[sid] = { tok: null, order, opts, ans: {}, done: false, at: null, seen: now };
+      }
+      if (s.tok && s.tok !== b.tok) return json({ error: "Ce code est déjà utilisé sur un autre appareil. Lève la main pour que le prof le débloque." }, 409);
+      if (!s.tok) s.tok = rid(12);
+      this.dirty = true;
+    } else if (!s || !s.tok || s.tok !== b.tok) return json({ error: "relog" }, 401);
+    s.seen = now; this.dirty = true;
+    const open = E.phase === "open" && !s.done;
+    if (op === "answer" && open && now <= E.ends + 5000) {
+      const i = s.order[Number(b.qi)];
+      if (i !== undefined) {
+        if (b.v === null) delete s.ans[i];
+        else { const g = this.grade(QS[i], b.v, 0, s.opts[i]); if (g) s.ans[i] = { v: g.v, p: g.p, d: g.d }; }
+      }
+    } else if (op === "submit" && open) { s.done = true; s.at = now; }
+    const r = { tok: s.tok, phase: E.phase, done: s.done, title: Z.title, n: QS.length, ends: E.ends, now, nans: Object.keys(s.ans).length };
+    if (open && (op === "join" || b.full)) {
+      r.qs = s.order.map((i) => { const q = QS[i], o = { type: q.type, kind: q.kind, q: q.q, proj: q.proj, grat: q.grat, tissot: q.tissot, fig: q.fig, thema: q.thema, topo: q.topo, sat: q.sat, chart: q.chart, point: q.point, unit: q.unit, prefix: q.prefix, opts: s.opts[i] || null };
+        if (q.thema) o.data = SA; if (q.ville) o.clim = { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p }; return o; });
+      r.ans = s.order.map((i) => (s.ans[i] ? s.ans[i].v : null));
+    }
+    return out(r);
+  }
+  async alarm() { for (const ws of this.ctx.getWebSockets()) try { ws.close(1000, "fin"); } catch (e) { } await this.ctx.storage.deleteAll(); this.S = null; this.E = null; }
   online() { const s = new Set(); for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a && a.pid) s.add(a.pid); } return s; }
   QS() { return QUIZZES[this.S.quiz || "bases"].questions; }
   pubQ() {
@@ -272,7 +374,7 @@ export class Room extends DurableObject {
     for (const p of Object.values(S.players)) { p.answered = false; p.last = null; }
   }
   reveal() { const S = this.S; if (S.phase !== "question") return; S.phase = "reveal"; for (const p of Object.values(S.players)) if (p.last) p.score += p.last.pts; }
-  grade(q, v, sec) {
+  grade(q, v, sec, opts = this.S && this.S.opts) {
     let p = 0, d = null, val = null;
     if (q.type === "clic") {
       const lat = Number(v && v.lat), lon = Number(v && v.lon);
@@ -281,7 +383,7 @@ export class Room extends DurableObject {
     } else if (q.type === "num") {
       const x = Number(v); if (!isFinite(x)) return null; p = Math.abs(x - q.ans) <= Math.abs(q.ans) * 0.02 ? 1 : 0; val = x;
     } else {
-      val = String(v).slice(0, 80); if (!this.S.opts.includes(val)) return null;
+      val = String(v).slice(0, 80); if (!opts || !opts.includes(val)) return null;
       p = val === (q.type === "qcm" ? q.choices[q.ans] : q.ville) ? 1 : 0;
     }
     const base = Math.round(1000 * p), bonus = p > 0 ? Math.round(500 * p * Math.max(0, 1 - sec / q.dur)) : 0;

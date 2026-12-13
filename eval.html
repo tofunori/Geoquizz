@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Geoquizz, quiz en classe</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="/common.js"></script>
+<style>
+.ebar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-weight:600}
+.ebar .left{font-size:1.35rem;color:var(--ink)} .ebar .left.low{color:var(--bad)}
+.dots{display:flex;flex-wrap:wrap;gap:6px}
+.dots button{width:34px;height:34px;border-radius:8px;border:2px solid var(--line);background:#fff;font-family:var(--mono);font-weight:600;color:var(--muted)}
+.dots button.ok{background:var(--ink);border-color:var(--ink);color:#fff}
+.dots button.cur{outline:3px solid var(--accent);outline-offset:1px}
+.nav{display:flex;justify-content:space-between;gap:10px}
+.opt.sel{border-color:var(--ink);background:var(--wash)} .opt.sel b{background:var(--accent)}
+.saved{font-family:var(--mono);font-size:.85rem;color:var(--good);min-height:1.2em}
+.confirm{border:2px solid var(--ink);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;background:#fff}
+.confirm .row{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+</head><body>
+<canvas class="bg" id="bg"></canvas>
+<div id="app"></div>
+<script>
+// Quiz noté en classe. Aucun nom : un code de quiz (lettres) et ton code étudiant (chiffres).
+const app=$("#app"),bg=$("#bg"),LET=["A","B","C","D"];
+let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),pend={};
+try{S=JSON.parse(localStorage.getItem("quizEval")||"null")}catch(e){}
+const keep=()=>{try{S?localStorage.setItem("quizEval",JSON.stringify(S)):localStorage.removeItem("quizEval")}catch(e){}};
+const paint=on=>{bg.hidden=!on;if(on)contours(bg,7.7)};
+async function api(op,body){
+  const r=await fetch("/api/eval/"+op,{method:"POST",body:JSON.stringify({code:S.code,sid:S.sid,tok:S.tok,...body})});
+  const j=await r.json().catch(()=>({error:"réseau"}));if(!r.ok)throw Object.assign(new Error(j.error||"erreur"),{status:r.status});return j;
+}
+function gate(msg){
+  stop();paint(true);
+  const c=new URLSearchParams(location.search).get("c")||(S&&S.code)||"";
+  app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz en classe</span><h1>Geoquizz</h1>
+   <label for="code">Code du quiz</label><input class="inp codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(c.toUpperCase().slice(0,4))}">
+   <label for="sid">Ton code étudiant (donné par le prof)</label><input class="inp num" id="sid" maxlength="8" inputmode="numeric" autocomplete="off" value="${esc(S&&S.sid||"")}">
+   <p class="hint">Seul, sans documentation ni IA. Pas de nom ici : ton code suffit.</p>
+   <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
+  $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.trim();
+    if(!/^[A-Z]{4}$/.test(code))return gate("Le code du quiz a quatre lettres.");
+    if(!/^\d{1,8}$/.test(sid))return gate("Ton code étudiant contient seulement des chiffres.");
+    S={code,sid,tok:S&&S.code===code&&S.sid===sid?S.tok:null};join();};
+}
+function stop(){clearInterval(poll);poll=null;cancelAnimationFrame(timer)}
+async function join(){
+  try{const r=await api("join",{});S.tok=r.tok;keep();got(r)}
+  catch(e){if(e.status===404){S=null;keep();return gate("Quiz introuvable. Vérifie le code.")}gate(esc(e.message))}
+}
+async function refresh(full){
+  try{got(await api("poll",{full:!!full}))}
+  catch(e){if(e.status===401){S.tok=null;keep();return gate("Reconnecte-toi avec ton code.")}if(e.status===404){S=null;keep();return gate("Ce quiz est terminé.")}}
+}
+function got(r){
+  R=r;off=r.now-Date.now();
+  if(r.done||r.phase==="closed")return fin();
+  if(r.phase==="lobby"){wait();if(!poll)poll=setInterval(()=>refresh(true),2000);return}
+  if(r.qs){QS=r.qs;ANS=r.ans;stop();mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
+  else if(!QS)refresh(true);
+}
+function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>Code ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${R.n} questions.</p></div></div>`}
+function fin(){
+  stop();paint(true);
+  app.innerHTML=`<div class="play"><div class="ebar"><span>Code ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">Quiz remis</div><p>Tu as répondu à ${R.nans} question${R.nans>1?"s":""} sur ${R.n}. Tes réponses sont enregistrées.</p><p class="hint">Tu peux fermer cette page.</p></div></div>`;
+}
+const left=()=>R.ends-(Date.now()+off);
+const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+function clock(){
+  const el=$("#left");if(!el)return;const l=left();el.textContent=mmss(l);el.classList.toggle("low",l<60000);
+  if(l<=-3000){fin();return}
+  timer=requestAnimationFrame(clock);
+}
+function dots(){return `<div class="dots">${QS.map((q,i)=>`<button data-go="${i}" class="${ANS[i]!=null?"ok":""}${i===cur?" cur":""}">${i+1}</button>`).join("")}</div>`}
+function show(i){
+  cur=i;paint(false);const q=QS[i],a=ANS[i];let body="";
+  if(q.type==="clic")body=`<div class="fig">${figure(q)}</div><p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
+  else if(q.opts)body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${esc(o)}</span></button>`).join("")}</div>`;
+  else body=`<div class="numrow"><label for="rep">${q.prefix?esc(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off" value="${a!=null?esc(String(a).replace(".",",")):""}"><span>${q.unit?esc(q.unit):""}</span></div>`;
+  app.innerHTML=`<div class="play"><div class="ebar"><span>Code ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}
+   <span class="tag">${esc(q.kind)} · ${i+1} sur ${QS.length}</span><h2>${esc(q.q)}</h2>${body}<p class="saved" id="sv">${a!=null?"Réponse enregistrée":""}</p>
+   <div class="nav"><button class="btn line" id="pv" ${i===0?"disabled":""}>Précédente</button>${i<QS.length-1?`<button class="btn" id="nx">Suivante</button>`:`<button class="btn pink" id="rm">Remettre</button>`}</div>
+   <div id="cf"></div><p style="text-align:center"><button class="lnk" id="rm2">Remettre mon quiz maintenant</button></p></div>`;
+  clock();
+  if(q.type==="clic"){
+    const svg=$("#map");svg.classList.add("live");
+    if(a)mark(dot(a.lat,a.lon,"pick",null,1.25));
+    svg.addEventListener("click",e=>{const p=pickAt(svg,e);if(!p)return;$("#marks").innerHTML=dot(p.lat,p.lon,"pick",null,1.25);save(i,p)});
+  }else if(q.opts){
+    if(q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));
+    app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{app.querySelectorAll(".opt").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");save(i,q.opts[+b.dataset.k])});
+  }else{const inp=$("#rep");inp.onchange=()=>{const t=inp.value.replace(/[\s\u00a0\u202f]/g,"").replace(",",".");const v=parseFloat(t);save(i,t===""?null:isNaN(v)?undefined:v)};
+    inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();inp.blur()}}}
+  $("#pv").onclick=()=>{flush();show(i-1)};
+  if($("#nx"))$("#nx").onclick=()=>{flush();show(i+1)};
+  if($("#rm"))$("#rm").onclick=ask; $("#rm2").onclick=ask;
+  app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{flush();show(+b.dataset.go)});
+}
+function flush(){const inp=$("#rep");if(inp&&document.activeElement===inp)inp.onchange()}
+async function save(i,v){
+  if(v===undefined){$("#sv").textContent="Écris un nombre.";$("#sv").style.color="var(--bad)";return}
+  ANS[i]=v;const sv=$("#sv");if(sv){sv.style.color="";sv.textContent="Enregistrement…"}
+  const d=app.querySelector(`[data-go="${i}"]`);if(d)d.classList.toggle("ok",v!=null);
+  const n=(pend[i]||0)+1;pend[i]=n;
+  for(let t=0;t<4;t++){
+    try{const r=await api("answer",{qi:i,v});R.ends=r.ends;off=r.now-Date.now();if(pend[i]===n&&cur===i&&$("#sv"))$("#sv").textContent=v==null?"":"Réponse enregistrée";if(r.done||r.phase==="closed"){R=r;fin()}return}
+    catch(e){if(e.status===401)return gate("Reconnecte-toi avec ton code.");await new Promise(ok=>setTimeout(ok,800*(t+1)))}
+  }
+  if(cur===i&&$("#sv")){$("#sv").textContent="Pas de réseau. Réessaie.";$("#sv").style.color="var(--bad)"}
+}
+function ask(){
+  flush();const n=ANS.filter(a=>a!=null).length;
+  $("#cf").innerHTML=`<div class="confirm"><strong>Remettre ton quiz ?</strong><span>Tu as répondu à ${n} question${n>1?"s":""} sur ${QS.length}. Après, tu ne pourras plus rien changer.</span><div class="row"><button class="btn pink" id="yes">Oui, je remets</button><button class="btn line" id="no">Non, je continue</button></div></div>`;
+  $("#no").onclick=()=>{$("#cf").innerHTML=""};
+  $("#yes").onclick=async()=>{$("#yes").disabled=true;try{const r=await api("submit",{});R=r;fin()}catch(e){$("#yes").disabled=false;$("#cf").insertAdjacentHTML("beforeend",`<p class="err">Pas de réseau. Réessaie.</p>`)}};
+}
+if(S&&S.code&&S.sid&&S.tok)join();else gate();
+</script></body></html>

@@ -3,3 +3,4 @@ node_modules
 .dev.vars
 tests/captures/
 *.log
+evalq.js
