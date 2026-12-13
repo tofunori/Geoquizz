@@ -38,10 +38,10 @@ textarea.inp{font-family:var(--mono);font-size:1rem;min-height:110px;resize:vert
 </head><body>
 <div id="app"></div>
 <script>
-// Écran du prof pour les quiz notés. Aucun nom n'est envoyé au serveur : seulement des codes en chiffres.
-// La liste « code et nom » reste sur l'ordinateur du prof; elle sert seulement ici, dans le navigateur, pour le fichier de résultats.
+// Écran du prof pour les quiz notés. Chaque étudiant entre son prénom, son nom et son code en chiffres.
+// Choix de Thierry (2026-12-13) : les noms restent sur le serveur jusqu'à « Effacer du serveur » (24 h au plus).
 const app=$("#app");
-let PIN=localStorage.getItem("quizPin")||"",QZ=[],E=null,ST=null,poll=null,off=0,raf=0,NAMES=null,saved=false;
+let PIN=localStorage.getItem("quizPin")||"",QZ=[],E=null,ST=null,poll=null,off=0,raf=0,saved=false;
 try{E=JSON.parse(localStorage.getItem("quizEvalHost")||"null")}catch(e){}
 const keepE=()=>{try{E?localStorage.setItem("quizEvalHost",JSON.stringify(E)):localStorage.removeItem("quizEvalHost")}catch(e){}};
 const post=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify(b)});
@@ -49,7 +49,7 @@ async function op(o,b={}){const r=await post("/api/eval/"+o,{code:E.code,key:E.k
 
 function login(msg){
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz notés</span><h1>Quiz en classe</h1>
-   <p>Mode évaluation : chaque étudiant entre son code en chiffres, sans nom.</p>
+   <p>Mode évaluation : chaque étudiant entre son prénom, son nom et son code.</p>
    <input class="inp" id="pin" placeholder="Mot de passe du prof" autocomplete="off" value="${esc(PIN)}">
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button><a href="/host" style="color:var(--muted);text-align:center;font-weight:600">Retour aux quiz en direct</a></form></div>`;
   $("#f").onsubmit=async e=>{e.preventDefault();PIN=$("#pin").value.trim();
@@ -68,7 +68,7 @@ function setup(msg){
      <p class="note">Un code par ligne, en chiffres. Le serveur refuse les autres codes, ce qui évite les fautes de frappe. Laisse vide pour accepter tout code.</p>
      <textarea class="inp" id="allow" placeholder="4821&#10;1937&#10;...">${esc(allow)}</textarea>
      <div class="acts"><button class="btn line" id="gen">Générer 24 codes</button></div>
-     <p class="note">« Générer » télécharge aussi un fichier <b>codes-etudiants.csv</b> sur ton ordi. Écris-y les noms et garde-le chez toi. Il ne va jamais sur le serveur.</p></div></div>
+     <p class="note">« Générer » télécharge aussi un fichier <b>codes-etudiants.csv</b> sur ton ordi. Note à qui tu donnes chaque code, et garde-le chez toi.</p></div></div>
    <p class="err">${msg||""}</p><div class="acts"><button class="btn pink" id="go">Ouvrir le quiz</button></div></div>`;
   $("#gen").onclick=()=>{const n=+(prompt("Combien de codes ?","24")||0);if(!n)return;const S=new Set(($("#allow").value.match(/\d+/g)||[]));const fresh=[];
     while(fresh.length<n){const c=String(1000+Math.floor(Math.random()*9000));if(!S.has(c)){S.add(c);fresh.push(c)}}
@@ -88,6 +88,7 @@ async function tickState(){
   try{ST=await op("state");off=ST.now-Date.now();draw()}
   catch(e){if(e.status===404||e.status===403){clearInterval(poll);E=null;keepE();QZ.length?setup("Ce quiz n'existe plus sur le serveur."):login()}}
 }
+const byName=(a,b)=>(a.last+" "+a.first).localeCompare(b.last+" "+b.first,"fr",{sensitivity:"base"})||a.sid.localeCompare(b.sid);
 const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 function clock(){const el=$("#clk");if(!el||!ST)return;el.textContent=ST.phase==="open"?mmss(ST.ends-(Date.now()+off)):ST.phase==="lobby"?mmss(ST.mins*60000):"Terminé";raf=requestAnimationFrame(clock)}
 function draw(){
@@ -103,10 +104,10 @@ function draw(){
   $("#stats").innerHTML=`<span><b>${ST.list.length}</b>entrés</span><span><b>${done}</b>remis</span>${ST.allow?`<span><b>${ST.missing.length}</b>absents</span>`:""}`;
   const A=ST.phase==="lobby"?`<button class="btn pink" data-o="start">Commencer</button><button class="btn line" data-o="cancel">Annuler ce quiz</button>`
    :ST.phase==="open"?`<button class="btn line" data-o="more">+ 1 minute</button><button class="btn" data-o="close">Terminer maintenant</button>`
-   :`<button class="btn pink" data-o="dl">Télécharger les résultats</button><button class="btn line" data-o="names">Ajouter les noms (fichier sur ton ordi)</button><button class="btn line" data-o="wipe">Effacer du serveur</button>`;
+   :`<button class="btn pink" data-o="dl">Télécharger les résultats</button><button class="btn line" data-o="wipe">Effacer du serveur</button>`;
   if($("#acts").dataset.p!==ST.phase){$("#acts").dataset.p=ST.phase;$("#acts").innerHTML=A;
     $("#res").innerHTML=ST.phase==="closed"?`<p class="note">Télécharge les résultats, puis efface le quiz du serveur. Sinon, il s'efface tout seul 24 h après l'ouverture.</p>`:ST.phase==="lobby"?`<p class="note">Attends que tout le monde soit entré, puis clique sur Commencer. La minuterie part pour tous en même temps.</p>`:"";}
-  const g=$("#grid"),cells=ST.list.slice().sort((a,b)=>a.sid.localeCompare(b.sid,"fr",{numeric:true})).map(s=>`<div class="st${s.done?" done":""}"><b>${esc(s.sid)}</b><span>${s.done?"Remis":ST.phase==="lobby"?"Prêt":s.nans+" / "+ST.n}</span>${ST.phase!=="closed"&&!s.done?`<button data-u="${esc(s.sid)}">Débloquer</button>`:""}</div>`)
+  const g=$("#grid"),cells=ST.list.slice().sort(byName).map(s=>`<div class="st${s.done?" done":""}"><b>${esc(s.sid)}</b><span>${esc(s.first)} ${esc(s.last)}</span><span>${s.done?"Remis":ST.phase==="lobby"?"Prêt":s.nans+" / "+ST.n}</span>${ST.phase!=="closed"&&!s.done?`<button data-u="${esc(s.sid)}">Débloquer</button>`:""}</div>`)
    .concat((ST.missing||[]).map(c=>`<div class="st miss"><b>${esc(c)}</b><span>Pas entré</span></div>`)).join("");
   if(g.dataset.h!==cells){g.dataset.h=cells;g.innerHTML=cells||`<p class="note">Personne pour l'instant.</p>`}
 }
@@ -117,29 +118,21 @@ app.addEventListener("click",async e=>{
   else if(o==="close"){if(confirm("Terminer le quiz pour tout le monde maintenant ?"))await op("close")}
   else if(o==="cancel"){if(confirm("Annuler ce quiz et l'effacer du serveur ?")){await op("wipe");E=null;keepE();return setup()}}
   else if(o==="dl")await results();
-  else if(o==="names")pickNames();
   else if(o==="wipe"){if(!saved&&!confirm("Tu n'as pas encore téléchargé les résultats. Effacer quand même ?"))return;
     if(saved&&!confirm("Effacer ce quiz et ses résultats du serveur ? Garde bien ton fichier."))return;
     await op("wipe");E=null;keepE();clearInterval(poll);return setup("Quiz effacé du serveur.")}
   tickState();
 });
-function pickNames(){
-  const f=document.createElement("input");f.type="file";f.accept=".csv,.txt";
-  f.onchange=async()=>{const t=await f.files[0].text();NAMES={};
-    for(const l of t.split(/\r?\n/)){const m=l.match(/^\s*"?(\d{1,8})"?\s*[;,\t]\s*"?([^";\t]*)"?/);if(m)NAMES[m[1]]=m[2].trim()}
-    $("#res").innerHTML=`<p class="ok">${Object.keys(NAMES).length} noms lus sur ton ordi. Ils seront ajoutés au fichier de résultats. Rien n'est envoyé au serveur.</p>`};
-  f.click();
-}
 const n2=x=>String(Math.round(x*100)/100).replace(".",",");
 async function results(){
-  const X=await op("export"),hdr=["code",...(NAMES?["nom"]:[]),...X.kinds.map((k,i)=>"Q"+(i+1)),"total sur "+X.n,"note sur 2,5","réponses","remis à"];
-  const rows=X.rows.sort((a,b)=>a.sid.localeCompare(b.sid,"fr",{numeric:true})).map(r=>[r.sid,...(NAMES?[NAMES[r.sid]||""]:[]),...r.pts.map(n2),n2(r.total),n2(r.total/X.n*2.5),r.nans,r.at?new Date(r.at).toLocaleTimeString("fr-CA",{hour:"2-digit",minute:"2-digit"}):""]);
-  const miss=X.missing.map(c=>[c,...(NAMES?[NAMES[c]||""]:[]),...X.kinds.map(()=>""),"","","0","absent"]);
-  const legend=["",...(NAMES?[""]:[]),...X.kinds,"","","",""];
+  const X=await op("export"),hdr=["code","prénom","nom",...X.kinds.map((k,i)=>"Q"+(i+1)),"total sur "+X.n,"note sur 2,5","réponses","remis à"];
+  const rows=X.rows.sort(byName).map(r=>[r.sid,r.first,r.last,...r.pts.map(n2),n2(r.total),n2(r.total/X.n*2.5),r.nans,r.at?new Date(r.at).toLocaleTimeString("fr-CA",{hour:"2-digit",minute:"2-digit"}):""]);
+  const miss=X.missing.map(c=>[c,"","",...X.kinds.map(()=>""),"","","0","absent"]);
+  const legend=["","","",...X.kinds,"","","",""];
   const csv="\ufeff"+[hdr,...rows,...miss,[],legend].map(r=>r.map(c=>/[;"\n]/.test(c)?`"${String(c).replace(/"/g,'""')}"`:c).join(";")).join("\n")+"\n";
   const d=new Date(X.created),stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   download(`resultats-${X.quiz}-${stamp}.csv`,csv);saved=true;
-  $("#res").innerHTML=`<p class="ok">Fichier téléchargé${NAMES?" avec les noms":""}. Vérifie-le, puis clique sur Effacer du serveur.</p>`;
+  $("#res").innerHTML=`<p class="ok">Fichier téléchargé. Vérifie-le, puis clique sur Effacer du serveur.</p>`;
 }
 function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 (async()=>{

@@ -178,6 +178,7 @@ function distKm(a, b, c, d) { const R = 6371, r = Math.PI / 180, x = Math.sin((c
 const page = (body, type) => new Response(body, { headers: { "content-type": type + "; charset=utf-8", "cache-control": "no-cache" } });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 
+const nm = (x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 40);
 const pinOk = (env, pin) => !!env.HOST_PIN && String(pin || "").trim().toLowerCase() === env.HOST_PIN.toLowerCase();
 const fullQ = (q) => ({ ...q, data: q.thema ? SA : undefined, clim: q.ville ? { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p } : undefined });
 
@@ -308,11 +309,11 @@ export class Room extends DurableObject {
       if (op === "export") {
         const rows = Object.entries(E.st).map(([sid, s]) => {
           const pts = QS.map((q, i) => (s.ans[i] ? Math.round(s.ans[i].p * 100) / 100 : 0));
-          return { sid, pts, total: Math.round(pts.reduce((a, x) => a + x, 0) * 100) / 100, nans: Object.keys(s.ans).length, done: s.done, at: s.at };
+          return { sid, first: s.first || "", last: s.last || "", pts, total: Math.round(pts.reduce((a, x) => a + x, 0) * 100) / 100, nans: Object.keys(s.ans).length, done: s.done, at: s.at };
         });
         return out({ ...head, kinds: QS.map((q) => q.kind), missing: E.allow.filter((x) => !E.st[x]), rows });
       }
-      const list = Object.entries(E.st).map(([sid, s]) => ({ sid, nans: Object.keys(s.ans).length, done: s.done, locked: !!s.tok, seen: s.seen }));
+      const list = Object.entries(E.st).map(([sid, s]) => ({ sid, first: s.first || "", last: s.last || "", nans: Object.keys(s.ans).length, done: s.done, locked: !!s.tok, seen: s.seen }));
       return out({ ...head, list, missing: E.allow.filter((x) => !E.st[x]) });
     }
     // Côté étudiant
@@ -321,12 +322,15 @@ export class Room extends DurableObject {
     let s = E.st[sid];
     if (op === "join") {
       if (E.allow.length && !E.allow.includes(sid)) return json({ error: "Ce code étudiant n'est pas sur la liste. Vérifie-le." }, 403);
+      const first = nm(b.first), last = nm(b.last);
+      if (!s && (!first || !last)) return json({ error: "Écris ton prénom et ton nom." }, 400);
       if (!s) {
         if (Object.keys(E.st).length >= 300) return json({ error: "Le quiz est plein." }, 403);
         const order = shuffle(QS.map((q, i) => i)), opts = {};
         QS.forEach((q, i) => { if (q.type === "qcm") opts[i] = shuffle(q.choices); else if (q.type === "climat") opts[i] = shuffle([q.ville, ...shuffle(Object.keys(CLIMAT).filter((v) => v !== q.ville)).slice(0, 3)]); });
-        s = E.st[sid] = { tok: null, order, opts, ans: {}, done: false, at: null, seen: now };
+        s = E.st[sid] = { tok: null, first, last, order, opts, ans: {}, done: false, at: null, seen: now };
       }
+      if (s.tok && s.tok === b.tok && first && last) { s.first = first; s.last = last; }
       if (s.tok && s.tok !== b.tok) return json({ error: "Ce code est déjà utilisé sur un autre appareil. Lève la main pour que le prof le débloque." }, 409);
       if (!s.tok) s.tok = rid(12);
       this.dirty = true;

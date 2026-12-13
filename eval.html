@@ -24,14 +24,14 @@
 <canvas class="bg" id="bg"></canvas>
 <div id="app"></div>
 <script>
-// Quiz noté en classe. Aucun nom : un code de quiz (lettres) et ton code étudiant (chiffres).
+// Quiz noté en classe : code du quiz (lettres), prénom, nom et code étudiant (chiffres).
 const app=$("#app"),bg=$("#bg"),LET=["A","B","C","D"];
 let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),pend={};
 try{S=JSON.parse(localStorage.getItem("quizEval")||"null")}catch(e){}
 const keep=()=>{try{S?localStorage.setItem("quizEval",JSON.stringify(S)):localStorage.removeItem("quizEval")}catch(e){}};
 const paint=on=>{bg.hidden=!on;if(on)contours(bg,7.7)};
 async function api(op,body){
-  const r=await fetch("/api/eval/"+op,{method:"POST",body:JSON.stringify({code:S.code,sid:S.sid,tok:S.tok,...body})});
+  const r=await fetch("/api/eval/"+op,{method:"POST",body:JSON.stringify({code:S.code,sid:S.sid,tok:S.tok,first:S.first,last:S.last,...body})});
   const j=await r.json().catch(()=>({error:"réseau"}));if(!r.ok)throw Object.assign(new Error(j.error||"erreur"),{status:r.status});return j;
 }
 function gate(msg){
@@ -39,13 +39,18 @@ function gate(msg){
   const c=new URLSearchParams(location.search).get("c")||(S&&S.code)||"";
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz en classe</span><h1>Geoquizz</h1>
    <label for="code">Code du quiz</label><input class="inp codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(c.toUpperCase().slice(0,4))}">
+   <label for="first">Prénom</label><input class="inp" id="first" maxlength="40" autocomplete="given-name" value="${esc(S&&S.first||"")}">
+   <label for="last">Nom</label><input class="inp" id="last" maxlength="40" autocomplete="family-name" value="${esc(S&&S.last||"")}">
    <label for="sid">Ton code étudiant (donné par le prof)</label><input class="inp num" id="sid" maxlength="8" inputmode="numeric" autocomplete="off" value="${esc(S&&S.sid||"")}">
-   <p class="hint">Seul, sans documentation ni IA. Pas de nom ici : ton code suffit.</p>
+   <p class="hint">Seul, sans documentation ni IA.</p>
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
-  $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.trim();
+  $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.trim(),first=$("#first").value.trim(),last=$("#last").value.trim();
     if(!/^[A-Z]{4}$/.test(code))return gate("Le code du quiz a quatre lettres.");
-    if(!/^\d{1,8}$/.test(sid))return gate("Ton code étudiant contient seulement des chiffres.");
-    S={code,sid,tok:S&&S.code===code&&S.sid===sid?S.tok:null};join();};
+    if(!first||!last)return keepForm(code,sid,first,last,"Écris ton prénom et ton nom.");
+    if(!/^\d{1,8}$/.test(sid))return keepForm(code,sid,first,last,"Ton code étudiant contient seulement des chiffres.");
+    S={code,sid,first,last,tok:S&&S.code===code&&S.sid===sid?S.tok:null};join();};
+}
+function keepForm(code,sid,first,last,msg){S={...(S||{}),code,sid,first,last};gate(msg)
 }
 function stop(){clearInterval(poll);poll=null;cancelAnimationFrame(timer)}
 async function join(){
@@ -63,10 +68,10 @@ function got(r){
   if(r.qs){QS=r.qs;ANS=r.ans;stop();mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
   else if(!QS)refresh(true);
 }
-function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>Code ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${R.n} questions.</p></div></div>`}
+function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${R.n} questions.</p></div></div>`}
 function fin(){
   stop();paint(true);
-  app.innerHTML=`<div class="play"><div class="ebar"><span>Code ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">Quiz remis</div><p>Tu as répondu à ${R.nans} question${R.nans>1?"s":""} sur ${R.n}. Tes réponses sont enregistrées.</p><p class="hint">Tu peux fermer cette page.</p></div></div>`;
+  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">Quiz remis</div><p>Tu as répondu à ${R.nans} question${R.nans>1?"s":""} sur ${R.n}. Tes réponses sont enregistrées.</p><p class="hint">Tu peux fermer cette page.</p></div></div>`;
 }
 const left=()=>R.ends-(Date.now()+off);
 const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
@@ -81,7 +86,7 @@ function show(i){
   if(q.type==="clic")body=`<div class="fig">${figure(q)}</div><p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
   else if(q.opts)body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${esc(o)}</span></button>`).join("")}</div>`;
   else body=`<div class="numrow"><label for="rep">${q.prefix?esc(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off" value="${a!=null?esc(String(a).replace(".",",")):""}"><span>${q.unit?esc(q.unit):""}</span></div>`;
-  app.innerHTML=`<div class="play"><div class="ebar"><span>Code ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}
+  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}
    <span class="tag">${esc(q.kind)} · ${i+1} sur ${QS.length}</span><h2>${esc(q.q)}</h2>${body}<p class="saved" id="sv">${a!=null?"Réponse enregistrée":""}</p>
    <div class="nav"><button class="btn line" id="pv" ${i===0?"disabled":""}>Précédente</button>${i<QS.length-1?`<button class="btn" id="nx">Suivante</button>`:`<button class="btn pink" id="rm">Remettre</button>`}</div>
    <div id="cf"></div><p style="text-align:center"><button class="lnk" id="rm2">Remettre mon quiz maintenant</button></p></div>`;

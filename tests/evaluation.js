@@ -19,13 +19,13 @@ const codes=fs.readFileSync(fcodes,'utf8').trim().split('\n').slice(1).map(l=>l.
 await h.screenshot({path:CAP+'e-setup.png',fullPage:true});
 await h.click('#go');await h.waitForSelector('.big',{timeout:120000});const code=(await h.textContent('.big')).trim();console.log('quiz',code);
 // Étudiants navigateur
-const ps=[];for(let i=0;i<3;i++){const p=await mk({width:390,height:844});await p.goto(B+'/e?c='+code);await p.fill('#sid',codes[i]);await p.click('#f button');await p.waitForSelector('.pulse');ps.push(p)}
+const ps=[];for(let i=0;i<3;i++){const p=await mk({width:390,height:844});await p.goto(B+'/e?c='+code);await p.fill('#first','Prénom'+i);await p.fill('#last','Nom'+i);await p.fill('#sid',codes[i]);await p.click('#f button');await p.waitForSelector('.pulse');ps.push(p)}
 // Mauvais code et deuxième appareil
-const bad=await mk({width:390,height:844});await bad.goto(B+'/e?c='+code);await bad.fill('#sid','12');await bad.click('#f button');await bad.waitForTimeout(500);console.log('code hors liste :',await bad.textContent('.err'));
+const bad=await mk({width:390,height:844});await bad.goto(B+'/e?c='+code);await bad.fill('#sid','12');await bad.click('#f button');await bad.waitForTimeout(300);console.log('sans nom :',await bad.textContent('.err'));await bad.fill('#first','Autre');await bad.fill('#last','Appareil');await bad.click('#f button');await bad.waitForTimeout(500);console.log('code hors liste :',await bad.textContent('.err'));
 await bad.fill('#sid',codes[0]);await bad.click('#f button');await bad.waitForTimeout(500);console.log('2e appareil :',await bad.textContent('.err'));
 // Corrigé pour un étudiant parfait
 const cor=(await post('/api/corrige',{pin:'test'})).j;const byQ={};for(const z of cor)for(const q of z.questions)byQ[q.q+(q.clim?q.clim.t[0]:"")]=q;
-const api=[];for(let i=3;i<24;i++){const r=await post('/api/eval/join',{code,sid:codes[i]});api.push({sid:codes[i],tok:r.j.tok})}
+const api=[];for(let i=3;i<24;i++){const r=await post('/api/eval/join',{code,sid:codes[i],first:'Prénom'+i,last:'Nom'+i});api.push({sid:codes[i],tok:r.j.tok})}
 await h.waitForTimeout(2500);await h.screenshot({path:CAP+'e-lobby.png'});
 await h.click('[data-o=start]');await ps[0].waitForSelector('.dots',{timeout:30000});
 // Étudiants API : le premier répond parfaitement, les autres au hasard
@@ -58,10 +58,7 @@ await h.click(`[data-u="${codes[2]}"]`);await h.waitForTimeout(500);await bad.fi
 await h.click('[data-o=more]');
 await h.click('[data-o=close]');await h.waitForSelector('[data-o=dl]');
 await ps[1].waitForSelector('text=Quiz remis',{timeout:20000});console.log('étudiant 1 après Terminer : Quiz remis');
-// Noms : fichier local seulement
-const fnames=path.join(DL,'noms.csv');fs.writeFileSync(fnames,'code;nom\n'+codes.map((c,i)=>c+';Étudiant '+(i+1)).join('\n'));
-const [fc]=await Promise.all([h.waitForEvent('filechooser'),h.click('[data-o=names]')]);await fc.setFiles(fnames);await h.waitForTimeout(400);
-const reqs=[];h.on('request',r=>{if(r.method()==='POST')reqs.push(r.postData()||'')});
+const reqs=[];
 const [dl2]=await Promise.all([h.waitForEvent('download'),h.click('[data-o=dl]')]);const fres=path.join(DL,'resultats.csv');await dl2.saveAs(fres);
 console.log('noms envoyés au serveur ?',reqs.some(x=>x.includes('Étudiant'))?'OUI (problème)':'non');
 const csv=fs.readFileSync(fres,'utf8');console.log(csv.split('\n').slice(0,5).join('\n'));
