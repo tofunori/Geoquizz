@@ -128,6 +128,18 @@ const Q7 = [
   { type: "qcm", kind: "Système géodésique", q: "Dans quel système géodésique un récepteur GPS donne-t-il ses coordonnées ?", choices: ["WGS 84", "NAD 27", "UTM", "Mercator"], ans: 0, dur: 30, why: "Le GPS travaille dans le système mondial WGS 84. UTM et Mercator sont des projections, pas des systèmes géodésiques." },
   { type: "clic", kind: "Clic sur la carte", q: "Un récepteur affiche 48,4° N, 71,1° O. Place ce point.", lat: 48.4, lon: -71.1, proj: QC, grat: 5, tol: 60, max: 600, dur: 45, why: "Entre 45° N et 50° N, plus près de 50. Entre 70° O et 75° O, tout près de 70. Le point tombe à Saguenay." }
 ];
+const Q8 = [
+  { type: "clic", kind: "Clic sur la carte", q: "Le village officiel du père Noël est à Rovaniemi, en Finlande. Où est-il ?", lat: 66.50, lon: 25.73, proj: { type: "geoAzimuthalEqualArea", rotate: [-18, -63], region: [-2, 54, 42, 72], name: "Projection azimutale équivalente de Lambert" }, tol: 120, max: 1200, dur: 40, why: "Rovaniemi est en Laponie finlandaise, presque sur le cercle polaire arctique (66,56° N)." },
+  { type: "qcm", kind: "Géographie postale", q: "Quel code postal Postes Canada réserve-t-il au père Noël ?", choices: ["H0H 0H0", "X0X 0X0", "N0R 7H5", "P0L 3N0"], ans: 0, dur: 25, why: "H0H 0H0 imite le « Ho ho ho ». Postes Canada répond chaque année aux lettres envoyées à cette adresse." },
+  { type: "clic", kind: "Clic sur la carte", q: "Où est Bethléem, la ville où la tradition place la naissance de Jésus ?", lat: 31.70, lon: 35.20, proj: { type: "geoAzimuthalEqualArea", rotate: [-36, -32], region: [26, 25, 46, 39], name: "Projection azimutale équivalente de Lambert" }, tol: 80, max: 800, dur: 40, why: "Bethléem est en Cisjordanie, à une dizaine de kilomètres au sud de Jérusalem." },
+  { type: "qcm", kind: "Saisons", q: "Dans quel pays le 25 décembre tombe-t-il en plein été ?", choices: ["Australie", "Norvège", "Japon", "Canada"], ans: 0, dur: 25, why: "L'Australie est dans l'hémisphère Sud. En décembre, cet hémisphère est penché vers le Soleil : c'est l'été." },
+  { type: "num", kind: "Solstice", q: "Au solstice de décembre, le Soleil est à la verticale du tropique du Capricorne. À quelle latitude ?", unit: "° S", ans: 23.4, dur: 60, why: "Le tropique du Capricorne est à 23,4° S, l'angle d'inclinaison de l'axe de la Terre. C'est la journée la plus courte de l'année chez nous." },
+  { type: "clic", kind: "Clic sur la carte", q: "L'île Christmas a été nommée un 25 décembre, en 1643. Où est-elle ?", lat: -10.49, lon: 105.62, proj: { type: "geoAzimuthalEqualArea", rotate: [-105, 6], region: [86, -24, 124, 10], name: "Projection azimutale équivalente de Lambert" }, tol: 150, max: 1500, dur: 40, why: "L'île appartient à l'Australie, mais elle est dans l'océan Indien, à environ 350 km au sud de Java." },
+  { type: "qcm", kind: "Traditions", q: "Quelle ville tient un des plus vieux marchés de Noël, le Striezelmarkt, depuis 1434 ?", choices: ["Dresde", "Paris", "Madrid", "Londres"], ans: 0, dur: 30, why: "Le Striezelmarkt de Dresde, en Allemagne, est un des plus anciens marchés de Noël connus." },
+  { type: "qcm", kind: "Biogéographie", q: "Le renne du père Noël et le caribou du Nord québécois, c'est…", choices: ["La même espèce", "Deux espèces cousines", "Un cerf et un orignal", "Un animal imaginaire et un vrai"], ans: 0, dur: 30, why: "Renne et caribou désignent la même espèce, Rangifer tarandus. On dit renne en Eurasie et caribou en Amérique du Nord." },
+  { type: "climat", kind: "Climatogramme mystère", q: "Ici, Noël est blanc à coup sûr. À quelle ville appartient ce climatogramme ?", ville: "Kuujjuaq (Nunavik)", dur: 40, why: "Décembre bien sous zéro, six mois de gel et un été court et frais. C'est le climat subarctique du Nunavik." },
+  { type: "clic", kind: "Clic sur la carte", q: "Sur cette carte centrée sur Trois-Rivières, place le pôle Nord, point de départ du traîneau.", lat: 90, lon: 0, proj: W("geoAzimuthalEquidistant", { rotate: [72.55, -46.35], name: "Projection azimutale équidistante centrée sur Trois-Rivières" }), tol: 300, max: 3000, dur: 40, why: "Le pôle Nord est à environ 4 850 km, droit au nord. Sur cette projection, toutes les distances depuis Trois-Rivières sont justes." }
+];
 const QUIZZES = {
   bases: { title: "Les bases de la carte", desc: "Lieux, coordonnées, échelle, climatogrammes", questions: Q1 },
   projections: { title: "Projections", desc: "Reconnaître une projection et lire ses déformations", questions: Q2 },
@@ -135,7 +147,8 @@ const QUIZZES = {
   topo: { title: "Lire une carte topo", desc: "Courbes de niveau, pentes et formes du terrain", questions: Q4 },
   sat: { title: "Images satellitaires", desc: "Couleurs naturelles, fausses couleurs et repérage sur Sentinel-2", questions: Q5 },
   graph: { title: "Graphiques mystères", desc: "Climatogrammes, pyramides des âges et graphiques ratés", questions: Q6 },
-  gps: { title: "GPS et coordonnées", desc: "Satellites, précision, formats de coordonnées", questions: Q7 }
+  gps: { title: "GPS et coordonnées", desc: "Satellites, précision, formats de coordonnées", questions: Q7 },
+  noel: { title: "Spécial Noël", desc: "Père Noël, solstice et traditions, pour le party des Fêtes", questions: Q8 }
 };
 const assetsOf = (qs) => { const m = {}; for (const q of qs) { const a = q.topo || q.sat; if (a) m[a.key] = { kind: q.topo ? "topo" : "sat", ...a }; } return Object.values(m); };
 const ASSETS = Object.values(QUIZZES).flatMap((z) => assetsOf(z.questions));
