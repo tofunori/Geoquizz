@@ -196,8 +196,7 @@ export default {
     if (u.pathname === "/api/corrige" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!env.HOST_PIN || String(b.pin || "").trim().toLowerCase() !== env.HOST_PIN.toLowerCase()) return json({ error: "pin" }, 403);
-      const keep = ["type", "kind", "q", "choices", "ans", "unit", "prefix", "ville", "lat", "lon", "tol", "max", "dur", "why"];
-      return json(Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, questions: z.questions.map((q) => { const o = {}; for (const k of keep) if (q[k] !== undefined) o[k] = q[k]; if (q.proj && q.proj.name) o.proj = { name: q.proj.name }; return o; }) })));
+      return json(Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, assets: assetsOf(z.questions), questions: z.questions.map((q) => ({ ...q, data: q.thema ? SA : undefined, clim: q.ville ? { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p } : undefined })) })));
     }
     if (u.pathname === "/api/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
