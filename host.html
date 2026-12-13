@@ -28,7 +28,7 @@ function gate(msg){
    <p>Lance une partie en direct. Les équipes se joignent avec leur téléphone, sans compte.</p>
    ${QZ.map((z,i)=>`<label class="qz"><input type="radio" name="qz" value="${z.id}" ${(SEL?z.id===SEL:i===0)?"checked":""}><span><b>${esc(z.title)}</b><small>${esc(z.desc)}, ${z.n} questions</small></span></label>`).join("")}
    <input class="inp" id="pin" placeholder="Mot de passe du prof" autocomplete="off" value="${esc(localStorage.getItem("quizPin")||"")}">
-   <p class="err">${msg||""}</p><button class="btn pink" type="submit">Créer une partie</button></form></div>`;
+   <p class="err">${msg||""}</p><button class="btn pink" type="submit">Créer une partie</button><a href="/corrige" style="color:var(--muted);text-align:center;font-weight:600">Voir le corrigé des quiz</a></form></div>`;
   $("#f").onsubmit=async e=>{e.preventDefault();const pin=$("#pin").value.trim();
     SEL=(document.querySelector("input[name=qz]:checked")||{}).value;$("#f button").disabled=true;
     try{await prepare(QZ.find(z=>z.id===SEL),pin,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}

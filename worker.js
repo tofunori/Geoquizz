@@ -4,6 +4,7 @@ import PLAY from "./play.html";
 import COMMON from "./common.txt";
 import STYLE from "./style.txt";
 import BUILD from "./build.txt";
+import CORRIGE from "./corrige.html";
 
 const CLIMAT = {
   "Trois-Rivières (Québec)": { t: [-9.9, -8.5, -3.1, 4.6, 12.6, 18.1, 20.9, 19.9, 15.5, 8.5, 1.8, -5.3], p: [83.1, 65.9, 76.3, 87.3, 83.4, 104.5, 124.5, 95.7, 96.9, 100.5, 88.0, 94.7], src: "Environnement et Changement climatique Canada, normales 1991 à 2020" },
@@ -131,7 +132,7 @@ const Q7 = [
 const Q8 = [
   { type: "clic", kind: "Clic sur la carte", q: "Le village officiel du père Noël est à Rovaniemi, en Finlande. Où est-il ?", lat: 66.50, lon: 25.73, proj: { type: "geoAzimuthalEqualArea", rotate: [-18, -63], region: [-2, 54, 42, 72], name: "Projection azimutale équivalente de Lambert" }, tol: 120, max: 1200, dur: 40, why: "Rovaniemi est en Laponie finlandaise, presque sur le cercle polaire arctique (66,56° N)." },
   { type: "qcm", kind: "Géographie postale", q: "Quel code postal Postes Canada réserve-t-il au père Noël ?", choices: ["H0H 0H0", "X0X 0X0", "N0R 7H5", "P0L 3N0"], ans: 0, dur: 25, why: "H0H 0H0 imite le « Ho ho ho ». Postes Canada répond chaque année aux lettres envoyées à cette adresse." },
-  { type: "clic", kind: "Clic sur la carte", q: "Où est Bethléem, la ville où la tradition place la naissance de Jésus ?", lat: 31.70, lon: 35.20, proj: { type: "geoAzimuthalEqualArea", rotate: [-36, -32], region: [26, 25, 46, 39], name: "Projection azimutale équivalente de Lambert" }, tol: 80, max: 800, dur: 40, why: "Bethléem est en Cisjordanie, à une dizaine de kilomètres au sud de Jérusalem." },
+  { type: "clic", kind: "Clic sur la carte", q: "Chaque année, la Nouvelle-Écosse offre le grand sapin de Noël de Boston. Où est Halifax, la ville qui l'envoie ?", lat: 44.65, lon: -63.57, proj: { type: "geoConicConformal", parallels: [43, 48], rotate: [65, 0], region: [-76, 40, -56, 50], name: "Projection conique conforme de Lambert" }, tol: 60, max: 600, dur: 40, why: "Halifax remercie ainsi Boston pour son aide après l'explosion de 1917. La ville est sur la côte atlantique de la Nouvelle-Écosse." },
   { type: "qcm", kind: "Saisons", q: "Dans quel pays le 25 décembre tombe-t-il en plein été ?", choices: ["Australie", "Norvège", "Japon", "Canada"], ans: 0, dur: 25, why: "L'Australie est dans l'hémisphère Sud. En décembre, cet hémisphère est penché vers le Soleil : c'est l'été." },
   { type: "num", kind: "Solstice", q: "Au solstice de décembre, le Soleil est à la verticale du tropique du Capricorne. À quelle latitude ?", unit: "° S", ans: 23.4, dur: 60, why: "Le tropique du Capricorne est à 23,4° S, l'angle d'inclinaison de l'axe de la Terre. C'est la journée la plus courte de l'année chez nous." },
   { type: "clic", kind: "Clic sur la carte", q: "L'île Christmas a été nommée un 25 décembre, en 1643. Où est-elle ?", lat: -10.49, lon: 105.62, proj: { type: "geoAzimuthalEqualArea", rotate: [-105, 6], region: [86, -24, 124, 10], name: "Projection azimutale équivalente de Lambert" }, tol: 150, max: 1500, dur: 40, why: "L'île appartient à l'Australie, mais elle est dans l'océan Indien, à environ 350 km au sud de Java." },
@@ -139,6 +140,18 @@ const Q8 = [
   { type: "qcm", kind: "Biogéographie", q: "Le renne du père Noël et le caribou du Nord québécois, c'est…", choices: ["La même espèce", "Deux espèces cousines", "Un cerf et un orignal", "Un animal imaginaire et un vrai"], ans: 0, dur: 30, why: "Renne et caribou désignent la même espèce, Rangifer tarandus. On dit renne en Eurasie et caribou en Amérique du Nord." },
   { type: "climat", kind: "Climatogramme mystère", q: "Ici, Noël est blanc à coup sûr. À quelle ville appartient ce climatogramme ?", ville: "Kuujjuaq (Nunavik)", dur: 40, why: "Décembre bien sous zéro, six mois de gel et un été court et frais. C'est le climat subarctique du Nunavik." },
   { type: "clic", kind: "Clic sur la carte", q: "Sur cette carte centrée sur Trois-Rivières, place le pôle Nord, point de départ du traîneau.", lat: 90, lon: 0, proj: W("geoAzimuthalEquidistant", { rotate: [72.55, -46.35], name: "Projection azimutale équidistante centrée sur Trois-Rivières" }), tol: 300, max: 3000, dur: 40, why: "Le pôle Nord est à environ 4 850 km, droit au nord. Sur cette projection, toutes les distances depuis Trois-Rivières sont justes." }
+];
+const Q9 = [
+  { type: "clic", kind: "Clic sur la carte", q: "Où sont les îles Galápagos, qui ont inspiré à Darwin sa théorie de l'évolution ?", lat: -0.7, lon: -90.5, proj: { type: "geoAzimuthalEqualArea", rotate: [84, 2], region: [-100, -18, -66, 12], name: "Projection azimutale équivalente de Lambert" }, tol: 120, max: 1200, dur: 40, why: "L'archipel est dans le Pacifique, à environ 1 000 km des côtes de l'Équateur. Ses pinsons ont nourri la réflexion de Darwin." },
+  { type: "qcm", kind: "Biomes", q: "En remontant du sud du Québec vers le nord, dans quel ordre traverse-t-on ces biomes ?", choices: ["Forêt feuillue, forêt boréale, taïga, toundra", "Forêt boréale, forêt feuillue, toundra, taïga", "Taïga, forêt feuillue, toundra, forêt boréale", "Forêt feuillue, taïga, forêt boréale, toundra"], ans: 0, dur: 40, why: "La température baisse vers le nord. La forêt se fait plus clairsemée, puis les arbres disparaissent au-delà de la limite des arbres, dans la toundra." },
+  { type: "num", kind: "Climat", q: "Quelle est la concentration moyenne de CO₂ mesurée à Mauna Loa (Hawaï) en 2024 ?", unit: "ppm", ans: 424.6, dur: 60, why: "La NOAA a mesuré 424,6 ppm en moyenne en 2024. Avant l'ère industrielle, on était autour de 280 ppm." },
+  { type: "clic", kind: "Clic sur la carte", q: "Où est le lac Baïkal, en Sibérie, le lac le plus profond du monde ?", lat: 53.5, lon: 108.0, proj: { type: "geoAzimuthalEqualArea", rotate: [-100, -48], region: [66, 30, 136, 66], name: "Projection azimutale équivalente de Lambert" }, tol: 150, max: 1200, dur: 40, why: "Le Baïkal est en Sibérie, au nord de la Mongolie. Il dépasse 1 600 m de profondeur et abrite le phoque du Baïkal, une espèce d'eau douce." },
+  { type: "qcm", kind: "Télédétection", q: "Que mesure l'indice NDVI calculé sur une image satellitaire ?", choices: ["La vigueur de la végétation", "La température du sol", "L'humidité de l'air", "La profondeur de l'eau"], ans: 0, dur: 30, why: "Le NDVI compare le rouge et le proche infrarouge. Une végétation en santé absorbe le rouge et réfléchit fortement le proche infrarouge." },
+  { type: "qcm", kind: "Biodiversité", q: "Selon l'IPBES (2019), quelle est la première cause de perte de biodiversité dans le monde ?", choices: ["Le changement d'utilisation des terres et des mers", "Les changements climatiques", "La pollution", "Les espèces envahissantes"], ans: 0, dur: 40, why: "L'agriculture, la déforestation et l'urbanisation détruisent les habitats. Viennent ensuite l'exploitation directe des espèces, le climat, la pollution et les espèces envahissantes." },
+  { type: "climat", kind: "Climatogramme mystère", q: "Ce climatogramme est celui d'un désert chaud. À quelle ville appartient-il ?", ville: "Le Caire (Égypte)", dur: 40, why: "Presque aucune pluie de l'année et des étés très chauds. C'est le climat du Sahara." },
+  { type: "qcm", kind: "Climat", q: "Sur 100 ans et à masse égale, lequel de ces gaz réchauffe le plus le climat ?", choices: ["Le protoxyde d'azote (N₂O)", "Le méthane (CH₄)", "Le dioxyde de carbone (CO₂)", "La vapeur d'eau (H₂O)"], ans: 0, dur: 30, why: "Le potentiel de réchauffement du N₂O est environ 270 fois celui du CO₂ sur 100 ans, contre moins de 30 pour le méthane. Il vient surtout des engrais azotés." },
+  { type: "clic", kind: "Clic sur la carte", q: "Où est la Grande Barrière de corail, le plus grand récif du monde ?", lat: -18.3, lon: 147.7, proj: { type: "geoAzimuthalEqualArea", rotate: [-135, 25], region: [110, -44, 160, -8], name: "Projection azimutale équivalente de Lambert" }, tol: 400, max: 1600, dur: 40, why: "Le récif longe la côte du Queensland, au nord-est de l'Australie, sur environ 2 300 km. Il subit des épisodes de blanchissement liés au réchauffement de l'eau." },
+  { type: "qcm", kind: "Climat", q: "En montagne, de combien la température baisse-t-elle en moyenne quand on monte de 1 000 m ?", choices: ["Environ 6,5 °C", "Environ 1 °C", "Environ 15 °C", "Elle ne change pas"], ans: 0, dur: 30, why: "Le gradient thermique moyen de l'atmosphère est d'environ 6,5 °C par 1 000 m. C'est pourquoi l'étagement de la végétation en montagne rappelle le passage des biomes vers les pôles." }
 ];
 const QUIZZES = {
   bases: { title: "Les bases de la carte", desc: "Lieux, coordonnées, échelle, climatogrammes", questions: Q1 },
@@ -148,7 +161,8 @@ const QUIZZES = {
   sat: { title: "Images satellitaires", desc: "Couleurs naturelles, fausses couleurs et repérage sur Sentinel-2", questions: Q5 },
   graph: { title: "Graphiques mystères", desc: "Climatogrammes, pyramides des âges et graphiques ratés", questions: Q6 },
   gps: { title: "GPS et coordonnées", desc: "Satellites, précision, formats de coordonnées", questions: Q7 },
-  noel: { title: "Spécial Noël", desc: "Père Noël, solstice et traditions, pour le party des Fêtes", questions: Q8 }
+  noel: { title: "Spécial Noël", desc: "Père Noël, solstice et traditions, pour le party des Fêtes", questions: Q8 },
+  enviro: { title: "Sciences de l'environnement", desc: "Biomes, biodiversité, climat et télédétection", questions: Q9 }
 };
 const assetsOf = (qs) => { const m = {}; for (const q of qs) { const a = q.topo || q.sat; if (a) m[a.key] = { kind: q.topo ? "topo" : "sat", ...a }; } return Object.values(m); };
 const ASSETS = Object.values(QUIZZES).flatMap((z) => assetsOf(z.questions));
@@ -164,6 +178,7 @@ export default {
     const u = new URL(req.url);
     if (u.pathname === "/") return page(PLAY, "text/html");
     if (u.pathname === "/host") return page(HOST, "text/html");
+    if (u.pathname === "/corrige") return page(CORRIGE, "text/html");
     if (u.pathname === "/common.js") return page(COMMON, "text/javascript");
     if (u.pathname === "/style.css") return page(STYLE, "text/css");
     if (u.pathname === "/build.js") return page(BUILD, "text/javascript");
@@ -178,6 +193,12 @@ export default {
       return stub.fetch("https://do/asset?key=" + key, { method: "PUT", body, headers: { "content-type": req.headers.get("content-type") || "application/octet-stream" } });
     }
     if (u.pathname === "/api/quizzes") return json(Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, n: z.questions.length, assets: assetsOf(z.questions) })));
+    if (u.pathname === "/api/corrige" && req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      if (!env.HOST_PIN || String(b.pin || "").trim().toLowerCase() !== env.HOST_PIN.toLowerCase()) return json({ error: "pin" }, 403);
+      const keep = ["type", "kind", "q", "choices", "ans", "unit", "prefix", "ville", "lat", "lon", "tol", "max", "dur", "why"];
+      return json(Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, questions: z.questions.map((q) => { const o = {}; for (const k of keep) if (q[k] !== undefined) o[k] = q[k]; if (q.proj && q.proj.name) o.proj = { name: q.proj.name }; return o; }) })));
+    }
     if (u.pathname === "/api/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!env.HOST_PIN || String(b.pin || "").trim().toLowerCase() !== env.HOST_PIN.toLowerCase()) return json({ error: "pin" }, 403);

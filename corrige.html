@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geoquizz, corrigé du prof</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+body{background:#fff}
+.ck{max-width:1040px;margin:0 auto;padding:40px 24px 80px}
+.ck header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.ck h1{font-size:clamp(2rem,4vw,2.8rem)}
+.ck .back{font-family:var(--display);font-weight:700;color:var(--ink);text-decoration:none;border:2px solid var(--line);border-radius:999px;padding:.5em 1.1em}
+.ck .back:hover{border-color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 28px;position:sticky;top:0;background:#fff;padding:12px 0;z-index:2;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-weight:600;font-size:.95rem;padding:.5em 1em;border-radius:999px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.qzh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.qzh h2{font-size:1.8rem}
+.qzd{color:var(--muted);margin-bottom:20px}
+ol.qs{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:14px;counter-reset:q}
+ol.qs li{border:1px solid var(--line);border-radius:16px;padding:18px 20px 18px 64px;position:relative;counter-increment:q;break-inside:avoid}
+ol.qs li::before{content:counter(q);position:absolute;left:18px;top:16px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;font-family:var(--display);font-weight:800;display:grid;place-items:center}
+.kd{font-family:var(--mono);font-size:.74rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.qq{font-family:var(--display);font-weight:700;font-size:1.15rem;line-height:1.25;margin:4px 0 10px}
+.ch{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin:0 0 10px;padding:0;list-style:none}
+.ch span{display:block;padding:.45em .75em;border-radius:10px;background:var(--wash);font-size:.95rem}
+.ch span.ok{background:var(--goodbg);color:var(--good);font-weight:600}
+.ans{display:inline-block;background:var(--goodbg);color:var(--good);font-weight:600;padding:.4em .8em;border-radius:10px;margin-bottom:10px}
+.why{color:var(--muted);font-size:.95rem}
+.meta{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin-top:6px}
+.prt{font:inherit;font-weight:600;background:none;border:0;color:var(--blue);cursor:pointer;padding:0}
+@media print{.tabs,.ck .back,.prt{display:none}ol.qs li{border-color:#bbb}}
+</style>
+</head><body>
+<div id="app"></div>
+<script>
+const app=document.getElementById("app");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fr=n=>Number(n).toLocaleString("fr-CA",{maximumFractionDigits:4});
+const deg=(v,p,n)=>`${fr(Math.abs(v))}° ${v>=0?p:n}`;
+let pin="";try{pin=localStorage.getItem("quizPin")||""}catch(e){}
+let DATA=null,CUR=null;
+function gate(msg){
+  app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">Geoquizz · réservé au prof</span><h1>Corrigé des quiz</h1>
+  <p>Toutes les questions de chaque quiz, avec la bonne réponse et l'explication.</p>
+  <input class="inp" id="pin" type="password" placeholder="Mot de passe du prof" autocomplete="off" value="${esc(pin)}">
+  <p class="err">${msg||""}</p><button class="btn pink" type="submit">Voir le corrigé</button>
+  <a href="/host" style="color:var(--muted);text-align:center">Retour à l'écran du prof</a></form></div>`;
+  document.getElementById("f").onsubmit=e=>{e.preventDefault();pin=document.getElementById("pin").value.trim();load()};
+}
+async function load(){
+  const r=await fetch("/api/corrige",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin})}).catch(()=>null);
+  if(!r||!r.ok)return gate(r&&r.status===403?"Mot de passe incorrect.":"Le serveur ne répond pas.");
+  try{localStorage.setItem("quizPin",pin)}catch(e){}
+  DATA=await r.json();CUR=CUR||(location.hash.slice(1))||DATA[0].id;if(!DATA.some(z=>z.id===CUR))CUR=DATA[0].id;render();
+}
+function answer(q){
+  if(q.type==="qcm")return `<ul class="ch">${q.choices.map((c,i)=>`<li><span class="${i===q.ans?"ok":""}">${i===q.ans?"✓ ":""}${esc(c)}</span></li>`).join("")}</ul>`;
+  if(q.type==="num")return `<div class="ans">Réponse : ${esc(q.prefix?q.prefix+" ":"")}${fr(q.ans)}${q.unit?" "+esc(q.unit):""}</div>`;
+  if(q.type==="climat")return `<div class="ans">Réponse : ${esc(q.ville)}</div>`;
+  if(q.type==="clic")return `<div class="ans">Point visé : ${deg(q.lat,"N","S")}, ${deg(q.lon,"E","O")}</div><div class="meta">Points complets à moins de ${fr(q.tol)} km, zéro au-delà de ${fr(q.max)} km</div>`;
+  return "";
+}
+function render(){
+  const z=DATA.find(z=>z.id===CUR);history.replaceState(null,"","#"+CUR);
+  app.innerHTML=`<div class="ck"><header><div><span class="tag">Geoquizz · corrigé du prof</span><h1>Questions et réponses</h1></div><a class="back" href="/host">Écran du prof</a></header>
+  <nav class="tabs">${DATA.map(x=>`<button data-id="${x.id}" aria-pressed="${x.id===CUR}">${esc(x.title)}</button>`).join("")}</nav>
+  <div class="qzh"><h2>${esc(z.title)}</h2><button class="prt" onclick="print()">Imprimer ce quiz</button></div>
+  <p class="qzd">${esc(z.desc)}, ${z.questions.length} questions. Les choix de réponse sont mélangés pendant la partie.</p>
+  <ol class="qs">${z.questions.map(q=>`<li><span class="kd">${esc(q.kind||"")}${q.proj&&q.proj.name?" · "+esc(q.proj.name):""}</span><p class="qq">${esc(q.q)}</p>${answer(q)}${q.why?`<p class="why">${esc(q.why)}</p>`:""}<div class="meta">${q.dur||""} secondes</div></li>`).join("")}</ol></div>`;
+  app.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{CUR=b.dataset.id;render();scrollTo(0,0)});
+}
+pin?load():gate();
+</script>
+</body></html>

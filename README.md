@@ -6,6 +6,7 @@ Le prof projette son écran. Les équipes se joignent avec leur téléphone, san
 
 **Jouer :** https://quiz-carto.tofunori.workers.dev  
 **Écran du prof :** https://quiz-carto.tofunori.workers.dev/host  
+**Corrigé du prof (mot de passe) :** https://quiz-carto.tofunori.workers.dev/corrige  
 **Présentation :** https://tofunori.github.io/Geoquizz/
 
 ![Choix du quiz](docs/captures/choix-du-quiz.png)

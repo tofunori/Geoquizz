@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');const fs=require('fs');
+const B='http://127.0.0.1:8787';
+(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:1280,height:900}});
+await c.route('**/*',r=>{const u=r.request().url();if(u.startsWith(B)||u.includes('fonts.g'))return r.continue();r.abort();});
+const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto(B+'/corrige');await p.fill('#pin','faux');await p.click('#f button');await p.waitForSelector('.err:not(:empty)');console.log('refus',await p.textContent('.err'));
+await p.fill('#pin','test');await p.click('#f button');await p.waitForSelector('ol.qs');
+await p.screenshot({path:'tests/captures/corrige-1.png'});
+await p.click('.tabs button[data-id=enviro]');await p.waitForTimeout(200);await p.screenshot({path:'tests/captures/corrige-enviro.png',fullPage:true});
+const r=await p.evaluate(async()=>{const x=await fetch('/api/corrige',{method:'POST',body:JSON.stringify({pin:'mauvais'})});return x.status});console.log('api sans pin',r);
+const m=await (await c.newPage());await m.setViewportSize({width:390,height:844});await m.goto(B+'/corrige');await m.waitForSelector('ol.qs');await m.screenshot({path:'tests/captures/corrige-tel.png'});
+console.log('w',await m.evaluate(()=>document.documentElement.scrollWidth),'errs',errs);await b.close()})();

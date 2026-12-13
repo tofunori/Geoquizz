@@ -89,7 +89,7 @@ function mapSvg(q){
    <defs><radialGradient id="seag" cx="50%" cy="45%" r="75%"><stop offset="0" class="sea0"/><stop offset="1" class="sea1"/></radialGradient>
    <filter id="coast" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter>${sp?`<clipPath id="sphc"><path d="${sph}"/></clipPath>`:""}</defs>
    ${sp?`<rect class="void" width="${MW}" height="${MH}"/><path d="${sph}" fill="url(#seag)"/>`:`<rect width="${MW}" height="${MH}" fill="url(#seag)"/>`}
-   <g ${sp?`clip-path="url(#sphc)"`:""}>${GEO?`<path class="shore" filter="url(#coast)" d="${path(GEO.land)}"/><path class="land" d="${path(GEO.land)}"/><path class="cb" d="${path(GEO.borders)}"/>${themSvg(q,path)}`:""}</g>
+   <g ${sp?`clip-path="url(#sphc)"`:""}>${GEO?`<path class="shore" filter="url(#coast)" d="${path(GEO.land)||""}"/><path class="land" d="${path(GEO.land)||""}"/><path class="cb" d="${path(GEO.borders)||""}"/>${themSvg(q,path)}`:""}</g>
    <g>${g}</g>${tis}${sp?`<path class="sph" d="${sph}"/>`:""}${lab}<g id="marks"></g>
    <text class="projname" x="${MW-14}" y="${q.grat?26:MH-16}" text-anchor="end">${esc(q.proj.name)}</text></svg>`;
 }
