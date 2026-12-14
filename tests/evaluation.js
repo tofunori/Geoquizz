@@ -13,7 +13,7 @@ async function mk(vp){const c=await b.newContext({viewport:vp,acceptDownloads:tr
   const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|404|403|409|401/.test(m.text()))errs.push(m.text())});p.on('dialog',d=>d.accept(d.type()==='prompt'?'24':undefined));return p;}
 // Prof
 const h=await mk({width:1440,height:900});
-await h.goto(B+'/evaluation');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('[data-go]');await h.click('details summary');
+await h.goto(B+'/evaluation');await h.fill('#user','prof');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('[data-go]');await h.click('details summary');
 // Codes permanents fictifs (4 lettres et 8 chiffres), collés comme une liste de classe
 const codes=Array.from({length:24},(_,i)=>'TEST'+String(10000000+i*37).slice(0,8));await h.fill('#allow',codes.join('\n'));console.log('codes',codes.length,codes.slice(0,2).join(','));
 await h.screenshot({path:CAP+'e-setup.png',fullPage:true});
@@ -25,7 +25,7 @@ const bad=await mk({width:390,height:844});await bad.goto(B+'/e?c='+code);await 
 await bad.fill('#sid','12');await bad.click('#f button');await bad.waitForTimeout(300);console.log('code mal formé :',await bad.textContent('.err'));
 await bad.fill('#sid',codes[0]);await bad.click('#f button');await bad.waitForTimeout(500);console.log('2e appareil :',await bad.textContent('.err'));
 // Corrigé pour un étudiant parfait
-const cor=(await post('/api/corrige',{pin:'test'})).j;const byQ={};for(const z of cor)for(const q of z.questions)byQ[q.q+(q.clim?q.clim.t[0]:"")]=q;
+const cor=(await post('/api/corrige',{pin:'prof:test'})).j;const byQ={};for(const z of cor)for(const q of z.questions)byQ[q.q+(q.clim?q.clim.t[0]:"")]=q;
 const api=[];for(let i=3;i<24;i++){const r=await post('/api/eval/join',{code,sid:codes[i],first:'Prénom'+i,last:'Nom'+i});api.push({sid:codes[i],tok:r.j.tok})}
 await h.waitForTimeout(2500);await h.screenshot({path:CAP+'e-lobby.png'});
 await h.click('[data-o=start]');await ps[0].waitForSelector('.dots',{timeout:30000});

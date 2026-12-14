@@ -27,14 +27,14 @@ function gate(msg){
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 Techniques géographiques</span><h1>Geoquizz</h1>
    <p>Lance une partie en direct. Les équipes se joignent avec leur téléphone, sans compte.</p>
    ${QZ.map((z,i)=>`<label class="qz"><input type="radio" name="qz" value="${z.id}" ${(SEL?z.id===SEL:i===0)?"checked":""}><span><b>${esc(z.title)}</b><small>${esc(z.desc)}, ${z.n} questions</small></span></label>`).join("")}
-   <input class="inp" id="pin" placeholder="Mot de passe du prof" autocomplete="off" value="${esc(localStorage.getItem("quizPin")||"")}">
+   ${credForm()}
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Créer une partie</button><a href="/evaluation" style="color:var(--muted);text-align:center;font-weight:600">Quiz notés en classe</a><a href="/corrige" style="color:var(--muted);text-align:center;font-weight:600">Voir le corrigé des quiz</a></form></div>`;
-  $("#f").onsubmit=async e=>{e.preventDefault();const pin=$("#pin").value.trim();
+  $("#f").onsubmit=async e=>{e.preventDefault();const pin=credRead();
     SEL=(document.querySelector("input[name=qz]:checked")||{}).value;$("#f button").disabled=true;
     try{await prepare(QZ.find(z=>z.id===SEL),pin,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
-    catch(e){return gate(e.message==="pin"?"Mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion, puis réessaie.")}
+    catch(e){return gate(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion, puis réessaie.")}
     const r=await fetch("/api/new",{method:"POST",body:JSON.stringify({pin,quiz:SEL})});
-    if(!r.ok)return gate(r.status===403?"Mot de passe refusé.":"Impossible de créer la partie. Réessaie.");
+    if(!r.ok)return gate(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de créer la partie. Réessaie.");
     try{localStorage.setItem("quizPin",pin)}catch(e){}
     sess=await r.json();try{localStorage.setItem("quizHost",JSON.stringify(sess))}catch(e){}
     start();};

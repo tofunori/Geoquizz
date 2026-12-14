@@ -11,7 +11,7 @@ async function mk(vp){const c=await b.newContext({viewport:vp});
     r.abort();});
   const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_FAILED'))errs.push(m.text())});return p;}
 const h=await mk({width:1600,height:900});
-await h.goto(B+'/host');await h.waitForSelector('#pin');await h.screenshot({path:'tests/captures/z-gate.png'});if(process.env.QZ)await h.check(`input[value=${process.env.QZ}]`);await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('.code',{timeout:120000});
+await h.goto(B+'/host');await h.waitForSelector('#pin');await h.screenshot({path:'tests/captures/z-gate.png'});if(process.env.QZ)await h.check(`input[value=${process.env.QZ}]`);await h.fill('#user','prof');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('.code',{timeout:120000});
 const code=(await h.textContent('.code')).trim();console.log('code',code);
 const names=['Les Isohypses','Mercator 2.0','Azimut','Équipe Nord','Talweg'];const ps=[];
 for(let i=0;i<names.length;i++){const p=await mk(i<2?{width:390,height:800}:{width:900,height:700});await p.goto(B+'/?c='+code);await p.fill('#name',names[i]);await p.click('#f button');await p.waitForSelector('.pulse');ps.push(p);}

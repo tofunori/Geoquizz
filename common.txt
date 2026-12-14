@@ -236,3 +236,8 @@ function connect(params,onmsg,onstatus){
   open();
   return {send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))},stop:()=>{dead=true;ws&&ws.close()}};
 }
+
+// Entrée du prof : nom d'utilisateur + mot de passe, gardés ensemble dans ce navigateur (« nom:mot de passe »).
+function credForm(){let c="";try{c=localStorage.getItem("quizPin")||""}catch(e){}const i=c.indexOf(":"),u=i>0?c.slice(0,i):"",p=i>0?c.slice(i+1):"";
+  return `<input class="inp" id="user" placeholder="Nom d'utilisateur" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u)}"><input class="inp" id="pin" type="password" placeholder="Mot de passe" autocomplete="current-password" value="${esc(p)}">`}
+function credRead(){return document.getElementById("user").value.trim()+":"+document.getElementById("pin").value.trim()}

@@ -60,11 +60,11 @@ async function op(o,b={}){const r=await post("/api/eval/"+o,{code:E.code,key:E.k
 
 function login(msg){
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz notés</span><h1>Quiz en classe</h1>
-   <p>Mode évaluation : chaque étudiant entre son prénom, son nom et son code.</p>
-   <input class="inp" id="pin" placeholder="Mot de passe du prof" autocomplete="off" value="${esc(PIN)}">
+   <p>Mode évaluation : chaque étudiant entre son prénom, son nom et son code permanent.</p>
+   ${credForm()}
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button><a href="/host" style="color:var(--muted);text-align:center;font-weight:600">Retour aux quiz en direct</a></form></div>`;
-  $("#f").onsubmit=async e=>{e.preventDefault();PIN=$("#pin").value.trim();
-    const r=await post("/api/eval/quizzes",{pin:PIN});if(!r.ok)return login("Mot de passe refusé.");
+  $("#f").onsubmit=async e=>{e.preventDefault();PIN=credRead();
+    const r=await post("/api/eval/quizzes",{pin:PIN});if(!r.ok)return login("Nom d'utilisateur ou mot de passe refusé.");
     QZ=await r.json();try{localStorage.setItem("quizPin",PIN)}catch(e){}setup();};
 }
 // Les 10 quiz notés de la session (plan du 2026-11-30) : au début du cours, sur la matière du cours d'avant.
@@ -109,9 +109,9 @@ async function launch(quiz,btn){
   try{localStorage.setItem("evalAllow",codes.join("\n"));localStorage.setItem("evalMins",String(m))}catch(e){}
   app.querySelectorAll("[data-go]").forEach(b=>b.disabled=true);btn.textContent="Ouverture…";
   try{await prepare(z,PIN,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
-  catch(e){return setup(e.message==="pin"?"Mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion.")}
+  catch(e){return setup(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion.")}
   const r=await post("/api/eval/new",{pin:PIN,quiz,mins:m,allow:codes});
-  if(!r.ok)return setup(r.status===403?"Mot de passe refusé.":"Impossible d'ouvrir le quiz. Réessaie.");
+  if(!r.ok)return setup(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'ouvrir le quiz. Réessaie.");
   E=await r.json();saved=false;keepE();live();
 }
 function live(){clearInterval(poll);app.innerHTML="";tickState();poll=setInterval(tickState,2000)}

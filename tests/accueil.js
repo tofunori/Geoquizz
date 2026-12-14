@@ -5,7 +5,7 @@ async function mk(vp){const c=await b.newContext({viewport:vp});await c.route('*
  if(f)return r.fulfill({body:fs.readFileSync(NM+f),contentType:f.endsWith('json')?'application/json':'text/javascript'});r.abort();});
  const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accept());return p;}
 const h=await mk({width:1600,height:900});await h.goto(B+'/host');await h.waitForSelector('#pin');console.log('gate home hidden',await h.isHidden('#home'));
-await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('.code');const code=(await h.textContent('.code')).trim();
+await h.fill('#user','prof');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('.code');const code=(await h.textContent('.code')).trim();
 const p=await mk({width:390,height:800});await p.goto(B+'/?c='+code);await p.fill('#name','Test');await p.click('#f button');await p.waitForSelector('.pulse');
 await h.waitForTimeout(500);await h.click('#go');await h.waitForSelector('#tm');await p.waitForSelector('#quit');await h.screenshot({path:'tests/captures/home-q.png'});await p.screenshot({path:'tests/captures/quit-q.png'});
 await h.click('#home');await h.waitForSelector('#pin');console.log('host back to gate ok, hidden',await h.isHidden('#home'));

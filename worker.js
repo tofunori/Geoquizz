@@ -179,7 +179,8 @@ const page = (body, type) => new Response(body, { headers: { "content-type": typ
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 
 const nm = (x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 40);
-const pinOk = (env, pin) => !!env.HOST_PIN && String(pin || "").trim().toLowerCase() === env.HOST_PIN.toLowerCase();
+// Entrée du prof : nom d'utilisateur et mot de passe (secrets HOST_USER et HOST_PIN), envoyés ensemble « nom:mot de passe ».
+const pinOk = (env, pin) => { if (!env.HOST_PIN || !env.HOST_USER) return false; const s = String(pin || ""), i = s.indexOf(":"); return i > 0 && s.slice(0, i).trim().toLowerCase() === env.HOST_USER.trim().toLowerCase() && s.slice(i + 1).trim() === env.HOST_PIN.trim(); };
 const fullQ = (q) => ({ ...q, data: q.thema ? SA : undefined, clim: q.ville ? { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p } : undefined });
 
 export default {
@@ -233,7 +234,7 @@ export default {
       if (!ASSETS.some((a) => a.key === key)) return json({ error: "inconnu" }, 404);
       const stub = env.ROOM.get(env.ROOM.idFromName("ASSETS"));
       if (req.method !== "PUT") return stub.fetch("https://do/asset?key=" + key);
-      if (!env.HOST_PIN || String(req.headers.get("x-pin") || "").trim().toLowerCase() !== env.HOST_PIN.toLowerCase()) return json({ error: "pin" }, 403);
+      if (!pinOk(env, req.headers.get("x-pin"))) return json({ error: "pin" }, 403);
       const body = await req.arrayBuffer();
       if (body.byteLength > 900000) return json({ error: "taille" }, 413);
       return stub.fetch("https://do/asset?key=" + key, { method: "PUT", body, headers: { "content-type": req.headers.get("content-type") || "application/octet-stream" } });
@@ -247,7 +248,7 @@ export default {
     }
     if (u.pathname === "/api/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
-      if (!env.HOST_PIN || String(b.pin || "").trim().toLowerCase() !== env.HOST_PIN.toLowerCase()) return json({ error: "pin" }, 403);
+      if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
       for (let k = 0; k < 6; k++) {
         const code = rid(4), key = rid(16);
         const r = await env.ROOM.get(env.ROOM.idFromName(code)).fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz }) });

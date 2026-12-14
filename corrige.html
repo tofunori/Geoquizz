@@ -52,14 +52,14 @@ let DATA=null,TAB=null;
 function gate(msg){
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">Geoquizz · réservé au prof</span><h1>Corrigé des quiz</h1>
   <p>Toutes les questions de chaque quiz, avec la bonne réponse et l'explication.</p>
-  <input class="inp" id="pin" type="password" placeholder="Mot de passe du prof" autocomplete="off" value="${esc(pin)}">
+  ${credForm()}
   <p class="err">${msg||""}</p><button class="btn pink" type="submit">Voir le corrigé</button>
   <a href="/host" style="color:var(--muted);text-align:center">Retour à l'écran du prof</a></form></div>`;
-  document.getElementById("f").onsubmit=e=>{e.preventDefault();pin=document.getElementById("pin").value.trim();load()};
+  document.getElementById("f").onsubmit=e=>{e.preventDefault();pin=credRead();load()};
 }
 async function load(){
   const r=await fetch("/api/corrige",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin})}).catch(()=>null);
-  if(!r||!r.ok)return gate(r&&r.status===403?"Mot de passe incorrect.":"Le serveur ne répond pas.");
+  if(!r||!r.ok)return gate(r&&r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Le serveur ne répond pas.");
   try{localStorage.setItem("quizPin",pin)}catch(e){}
   DATA=await r.json();await MAP;TAB=TAB||(location.hash.slice(1))||DATA[0].id;if(!DATA.some(z=>z.id===TAB))TAB=DATA[0].id;render();
 }
