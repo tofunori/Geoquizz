@@ -34,6 +34,17 @@ textarea.inp{font-family:var(--mono);font-size:1rem;min-height:110px;resize:vert
 .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .note{font-size:.92rem;color:var(--muted)}
 .ok{color:var(--good);font-weight:600}
+.qrow{display:flex;align-items:center;gap:16px;padding:12px 4px;border-top:1px solid var(--line)}
+.qrow:first-child{border-top:0}
+.qrow.hot{background:var(--wash);border-radius:4px;padding:12px}
+.qrow.later .qi b{color:var(--muted)}
+.qn{font-family:var(--display);font-weight:800;font-size:1.6rem;width:1.6em;text-align:center;color:var(--accent)}
+.qi{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.qi small{color:var(--muted);font-size:.9rem}
+.pill{font-family:var(--mono);font-size:.8rem;font-weight:600;background:var(--accent);color:#fff;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.pill.line{background:none;color:var(--accent);border:1.5px solid var(--accent)}
+details.panel summary{cursor:pointer}
+@media (max-width:600px){.qrow{flex-wrap:wrap}.qrow .btn,.qrow>.note{width:100%}.qrow>.note{padding-left:calc(2.6rem + 16px)}}
 </style>
 </head><body>
 <div id="app"></div>
@@ -56,28 +67,52 @@ function login(msg){
     const r=await post("/api/eval/quizzes",{pin:PIN});if(!r.ok)return login("Mot de passe refusé.");
     QZ=await r.json();try{localStorage.setItem("quizPin",PIN)}catch(e){}setup();};
 }
+// Les 10 quiz notés de la session (plan du 2026-11-30) : au début du cours, sur la matière du cours d'avant.
+const SESSION=[
+ ["quiz1","2027-01-19",2,1,"Pourquoi on fait des cartes"],
+ ["quiz2","2027-01-26",3,2,"Sémiologie graphique et cartographies alternatives"],
+ ["quiz3","2027-02-02",4,3,"Projections et coordonnées"],
+ ["quiz4","2027-02-09",5,4,"GPS et OpenStreetMap"],
+ ["quiz5","2027-02-16",6,5,"La carte topographique"],
+ ["quiz6","2027-03-16",9,8,"Les images satellitaires"],
+ ["quiz7","2027-03-23",10,9,"Lire le paysage : son histoire et ses enjeux"],
+ ["quiz8","2027-03-30",11,10,"Les graphiques"],
+ ["quiz9","2027-04-06",12,11,"L'IA en géographie et en enseignement"],
+ ["quiz10","2027-04-13",13,12,"Le drone en géographie"]];
+const MOISQ=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const jourQ=d=>{const [y,m,j]=d.split("-").map(Number);return `mardi ${j} ${MOISQ[m-1]}`};
+const todayQ=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
 function setup(msg){
   clearInterval(poll);
-  const allow=localStorage.getItem("evalAllow")||"";
-  app.innerHTML=`<div class="wrap"><div class="top"><span class="tag">Geoquizz · Quiz notés</span><a href="/host" class="lnk">Quiz en direct</a></div>
-   <h1>Ouvrir un quiz noté</h1>
-   <div class="row2"><div class="panel"><h2>1. Le quiz</h2>
-     ${QZ.map((z,i)=>`<label class="qz"><input type="radio" name="qz" value="${z.id}" ${i===0?"checked":""}><span><b>${esc(z.title)}</b><small>${esc(z.desc)}, ${z.n} questions</small></span></label>`).join("")}
-     <label>Durée (minutes) <input class="inp num" id="mins" type="number" min="1" max="60" value="10" style="width:7em;display:inline-block;margin-left:.5em"></label></div>
-    <div class="panel"><h2>2. Les codes permanents permis (facultatif)</h2>
-     <p class="note">Colle les codes permanents de ta liste de classe, un par ligne. Le serveur refuse les autres, ce qui attrape les fautes de frappe. Laisse vide pour accepter tout code permanent.</p>
-     <textarea class="inp" id="allow" placeholder="ABCD12345678&#10;EFGH23456789&#10;...">${esc(allow)}</textarea>
-     <p class="note">La liste reste dans ton navigateur pour les prochains quiz. Le serveur l'efface avec le reste.</p></div></div>
-   <p class="err">${msg||""}</p><div class="acts"><button class="btn pink" id="go">Ouvrir le quiz</button></div></div>`;
-  $("#go").onclick=async()=>{
-    const quiz=(document.querySelector("input[name=qz]:checked")||{}).value,z=QZ.find(x=>x.id===quiz),codes=[...new Set($("#allow").value.toUpperCase().split(/[\s,;]+/).map(x=>x.replace(/-/g,"")).filter(x=>/^[A-Z0-9]{6,14}$/.test(x)))];
-    try{localStorage.setItem("evalAllow",codes.join("\n"))}catch(e){}
-    $("#go").disabled=true;
-    try{await prepare(z,PIN,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
-    catch(e){return setup(e.message==="pin"?"Mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion.")}
-    const r=await post("/api/eval/new",{pin:PIN,quiz,mins:+$("#mins").value||10,allow:codes});
-    if(!r.ok)return setup(r.status===403?"Mot de passe refusé.":"Impossible d'ouvrir le quiz. Réessaie.");
-    E=await r.json();saved=false;keepE();live();};
+  const allow=localStorage.getItem("evalAllow")||"",mins=localStorage.getItem("evalMins")||"10",t=todayQ();
+  const next=(SESSION.find(x=>x[1]>=t)||[])[0];
+  const row=([k,d,c,m,title],i)=>{const z=QZ.find(x=>x.id===k),now=d===t,nx=k===next&&!now;
+    return `<div class="qrow${now||nx?" hot":""}${z?"":" later"}"><div class="qn">${i+1}</div>
+     <div class="qi"><b>Quiz ${i+1} · ${esc(title)}</b><small>${jourQ(d)} · début du cours ${c} · matière du cours ${m}${z?` · ${z.n} questions`:""}</small></div>
+     ${now?`<span class="pill">Aujourd'hui</span>`:nx?`<span class="pill line">Prochain</span>`:""}
+     ${z?`<button class="btn${now||nx?" pink":""}" data-go="${k}">Lancer</button>`:`<span class="note">Questions à venir</span>`}</div>`};
+  const extra=QZ.filter(z=>!SESSION.some(x=>x[0]===z.id));
+  app.innerHTML=`<div class="wrap"><div class="top"><span class="tag">Geoquizz · Portail du prof</span><a href="/host" class="lnk">Quiz en direct</a></div>
+   <h1>Les quiz notés · GEO1118 hiver 2027</h1>
+   <p class="note">En arrivant au cours, clique sur « Lancer » à côté du quiz du jour. Les étudiants ouvrent la page étudiant et entrent leur nom et leur code permanent. Tu cliques ensuite sur « Commencer ».</p>
+   <p class="err">${msg||""}</p>
+   <div class="panel">${SESSION.map(row).join("")}</div>
+   ${extra.length?`<div class="panel"><h2>Pour tester</h2>${extra.map(z=>`<div class="qrow"><div class="qn">·</div><div class="qi"><b>${esc(z.title)}</b><small>${esc(z.desc)} · ${z.n} questions</small></div><button class="btn line" data-go="${z.id}">Lancer</button></div>`).join("")}</div>`:""}
+   <details class="panel"><summary><b>Réglages</b> <span class="note">(durée, liste de codes permanents)</span></summary>
+     <label>Durée (minutes) <input class="inp num" id="mins" type="number" min="1" max="60" value="${esc(mins)}" style="width:7em;display:inline-block;margin-left:.5em"></label>
+     <p class="note">Codes permanents permis (facultatif). Colle ceux de ta liste de classe, un par ligne : le serveur refuse les autres, ce qui attrape les fautes de frappe. Laisse vide pour accepter tout code permanent. La liste reste dans ton navigateur.</p>
+     <textarea class="inp" id="allow" placeholder="ABCD12345678&#10;EFGH23456789&#10;...">${esc(allow)}</textarea></details></div>`;
+  app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>launch(b.dataset.go,b));
+}
+async function launch(quiz,btn){
+  const z=QZ.find(x=>x.id===quiz),m=+$("#mins").value||10,codes=[...new Set($("#allow").value.toUpperCase().split(/[\s,;]+/).map(x=>x.replace(/-/g,"")).filter(x=>/^[A-Z0-9]{6,14}$/.test(x)))];
+  try{localStorage.setItem("evalAllow",codes.join("\n"));localStorage.setItem("evalMins",String(m))}catch(e){}
+  app.querySelectorAll("[data-go]").forEach(b=>b.disabled=true);btn.textContent="Ouverture…";
+  try{await prepare(z,PIN,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
+  catch(e){return setup(e.message==="pin"?"Mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion.")}
+  const r=await post("/api/eval/new",{pin:PIN,quiz,mins:m,allow:codes});
+  if(!r.ok)return setup(r.status===403?"Mot de passe refusé.":"Impossible d'ouvrir le quiz. Réessaie.");
+  E=await r.json();saved=false;keepE();live();
 }
 function live(){clearInterval(poll);app.innerHTML="";tickState();poll=setInterval(tickState,2000)}
 async function tickState(){

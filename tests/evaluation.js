@@ -13,11 +13,11 @@ async function mk(vp){const c=await b.newContext({viewport:vp,acceptDownloads:tr
   const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|404|403|409|401/.test(m.text()))errs.push(m.text())});p.on('dialog',d=>d.accept(d.type()==='prompt'?'24':undefined));return p;}
 // Prof
 const h=await mk({width:1440,height:900});
-await h.goto(B+'/evaluation');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('#allow');
+await h.goto(B+'/evaluation');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('[data-go]');await h.click('details summary');
 // Codes permanents fictifs (4 lettres et 8 chiffres), collés comme une liste de classe
 const codes=Array.from({length:24},(_,i)=>'TEST'+String(10000000+i*37).slice(0,8));await h.fill('#allow',codes.join('\n'));console.log('codes',codes.length,codes.slice(0,2).join(','));
 await h.screenshot({path:CAP+'e-setup.png',fullPage:true});
-await h.click('#go');await h.waitForSelector('.big',{timeout:120000});const code=(await h.textContent('.big')).trim();console.log('quiz',code);
+await h.click('[data-go=essai]');await h.waitForSelector('.big',{timeout:120000});const code=(await h.textContent('.big')).trim();console.log('quiz',code);
 // Étudiants navigateur
 const ps=[];for(let i=0;i<3;i++){const p=await mk({width:390,height:844});await p.goto(B+'/e?c='+code);await p.fill('#first','Prénom'+i);await p.fill('#last','Nom'+i);await p.fill('#sid',i===1?codes[i].toLowerCase().replace(/(....)/,'$1 '):codes[i]);await p.click('#f button');await p.waitForSelector('.pulse');ps.push(p)}
 // Mauvais code et deuxième appareil
@@ -65,7 +65,7 @@ console.log('noms envoyés au serveur ?',reqs.some(x=>x.includes('Étudiant'))?'
 const csv=fs.readFileSync(fres,'utf8');console.log(csv.split('\n').slice(0,5).join('\n'));
 const perfect=csv.split('\n').find(l=>l.startsWith(codes[3]+';'));console.log('étudiant parfait :',perfect);
 await h.screenshot({path:CAP+'e-closed.png',fullPage:true});
-await h.click('[data-o=wipe]');await h.waitForSelector('#go');
+await h.click('[data-o=wipe]');await h.waitForSelector('[data-go]');
 const after=await post('/api/eval/poll',{code,sid:codes[0],tok:'x'});console.log('après effacement, statut serveur :',after.status);
 console.log('erreurs',JSON.stringify(errs));await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});
