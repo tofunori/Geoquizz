@@ -244,15 +244,26 @@ function contours(cv,seed=1){
 }
 
 function connect(params,onmsg,onstatus){
-  let ws,dead=false,tries=0;
+  // Un téléphone en veille garde parfois une connexion morte qui semble ouverte.
+  // Battement aux 8 s; sans nouvelles depuis 20 s, ou au réveil de l'écran, on rebranche.
+  let ws,dead=false,tries=0,seen=Date.now();
   const open=()=>{
-    ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws?"+new URLSearchParams(params()));
-    ws.onopen=()=>{tries=0;onstatus&&onstatus(true)};
-    ws.onmessage=e=>onmsg(JSON.parse(e.data));
-    ws.onclose=()=>{onstatus&&onstatus(false);if(!dead)setTimeout(open,Math.min(5000,500*++tries))};
+    const w=ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws?"+new URLSearchParams(params()));
+    seen=Date.now();
+    w.onopen=()=>{if(w!==ws)return;tries=0;seen=Date.now();onstatus&&onstatus(true)};
+    w.onmessage=e=>{if(w!==ws)return;seen=Date.now();onmsg(JSON.parse(e.data))};
+    w.onclose=()=>{if(w!==ws)return;onstatus&&onstatus(false);if(!dead)setTimeout(()=>{if(w===ws&&!dead)open()},Math.min(5000,500*++tries))};
   };
+  const redo=()=>{if(dead)return;const w=ws;ws=null;try{w&&w.close()}catch(e){}onstatus&&onstatus(false);open()};
+  const beat=setInterval(()=>{if(dead||!ws)return;
+    if(ws.readyState===1){if(Date.now()-seen>20000)return redo();try{ws.send('{"t":"ping"}')}catch(e){}}
+    else if(ws.readyState===0&&Date.now()-seen>12000)redo();},8000);
+  const wake=()=>{if(dead||document.visibilityState==="hidden")return;
+    if(!ws||ws.readyState!==1||Date.now()-seen>9000)redo();else try{ws.send('{"t":"ping"}')}catch(e){}};
+  document.addEventListener("visibilitychange",wake);addEventListener("pageshow",wake);addEventListener("online",redo);addEventListener("focus",wake);
   open();
-  return {send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))},stop:()=>{dead=true;ws&&ws.close()}};
+  return {send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))},
+    stop:()=>{dead=true;clearInterval(beat);document.removeEventListener("visibilitychange",wake);removeEventListener("pageshow",wake);removeEventListener("online",redo);removeEventListener("focus",wake);ws&&ws.close()}};
 }
 
 // Entrée du prof : nom d'utilisateur + mot de passe, gardés ensemble dans ce navigateur (« nom:mot de passe »).

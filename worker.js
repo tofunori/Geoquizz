@@ -495,6 +495,7 @@ export class Room extends DurableObject {
     const S = await this.load(); if (!S) return;
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const a = ws.deserializeAttachment() || {};
+    if (m.t === "ping") { try { ws.send(JSON.stringify(this.view())); } catch (e) { } return; }
     if (a.role === "host") {
       if (m.t === "start" && S.phase === "lobby" && Object.keys(S.players).length) this.startQ(0);
       else if (m.t === "reveal") this.reveal();
