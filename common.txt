@@ -262,3 +262,18 @@ function credRead(){return document.getElementById("user").value.trim()+":"+docu
 function credGet(){try{return localStorage.getItem("quizPin")||""}catch(e){return ""}}
 async function credOk(){const c=credGet();if(c.indexOf(":")<1)return false;try{return (await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin:c})})).ok}catch(e){return false}}
 function credOut(){try{localStorage.removeItem("quizPin")}catch(e){}location.reload()}
+
+const SESSIONQ=[
+ ["quiz1","2027-01-19",2,1,"Pourquoi on fait des cartes"],
+ ["quiz2","2027-01-26",3,2,"Sémiologie graphique et cartographies alternatives"],
+ ["quiz3","2027-02-02",4,3,"Projections et coordonnées"],
+ ["quiz4","2027-02-09",5,4,"GPS et OpenStreetMap"],
+ ["quiz5","2027-02-16",6,5,"La carte topographique"],
+ ["quiz6","2027-03-16",9,8,"Les images satellitaires"],
+ ["quiz7","2027-03-23",10,9,"Lire le paysage : son histoire et ses enjeux"],
+ ["quiz8","2027-03-30",11,10,"Les graphiques"],
+ ["quiz9","2027-04-06",12,11,"L'IA en géographie et en enseignement"],
+ ["quiz10","2027-04-13",13,12,"Le drone en géographie"]];
+const MOISQ=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const jourQ=d=>{const [y,m,j]=d.split("-").map(Number);return `mardi ${j} ${MOISQ[m-1]}`};
+const todayQ=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};

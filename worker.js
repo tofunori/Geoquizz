@@ -170,6 +170,20 @@ const Q10 = [
   { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "356", choices: ["Inde", "Pakistan", "Thaïlande", "Iran"], ans: 0, dur: 25, why: "Un grand triangle pointé vers le sud, entre la mer d'Arabie et le golfe du Bengale." },
   { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "554", reach: 3, choices: ["Nouvelle-Zélande", "Japon", "Royaume-Uni", "Philippines"], ans: 0, dur: 25, why: "Deux grandes îles, l'île du Nord et l'île du Sud, à environ 2 000 km à l'est de l'Australie." }
 ];
+const Q11 = [
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "191", choices: ["Croatie", "Slovénie", "Bosnie-Herzégovine", "Serbie"], ans: 0, dur: 25, why: "Une forme de croissant qui entoure la Bosnie-Herzégovine. Plus de 1 000 îles bordent la côte adriatique." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "454", choices: ["Malawi", "Zambie", "Mozambique", "Burundi"], ans: 0, dur: 25, why: "Long et étroit, collé au lac Malawi, qui couvre environ le cinquième du pays." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "418", choices: ["Laos", "Cambodge", "Myanmar", "Népal"], ans: 0, dur: 25, why: "Le seul pays d'Asie du Sud-Est sans accès à la mer. Le Mékong longe une grande partie de sa frontière ouest." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "417", choices: ["Kirghizistan", "Tadjikistan", "Ouzbékistan", "Turkménistan"], ans: 0, dur: 25, why: "Un pays de montagnes, couvert en majeure partie par le Tian Shan. Sa frontière découpe la vallée de Ferghana." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "516", choices: ["Namibie", "Botswana", "Angola", "Zambie"], ans: 0, dur: 25, why: "La longue bande à l'est, c'est la bande de Caprivi. L'Allemagne l'a obtenue en 1890 pour atteindre le Zambèze." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "204", choices: ["Bénin", "Togo", "Ghana", "Burkina Faso"], ans: 0, dur: 25, why: "Environ 120 km de côte seulement, puis le pays s'élargit vers le nord jusqu'au fleuve Niger." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "600", choices: ["Paraguay", "Uruguay", "Bolivie", "Équateur"], ans: 0, dur: 25, why: "Sans accès à la mer. Le fleuve Paraguay le coupe en deux : le Chaco sec à l'ouest, l'est humide où vit presque toute la population." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "524", choices: ["Népal", "Bhoutan", "Sri Lanka", "Afghanistan"], ans: 0, dur: 25, why: "Un rectangle d'environ 880 km le long de l'Himalaya. Il compte 8 des 14 sommets de plus de 8 000 m." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "270", choices: ["Gambie", "Sénégal", "Guinée-Bissau", "Sierra Leone"], ans: 0, dur: 25, why: "Le plus petit pays d'Afrique continentale : une bande d'au plus 50 km de large le long du fleuve Gambie, entourée par le Sénégal." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "031", choices: ["Azerbaïdjan", "Arménie", "Géorgie", "Turkménistan"], ans: 0, dur: 25, why: "Le morceau détaché au sud-ouest, c'est le Nakhitchevan. L'Arménie le sépare du reste du pays." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "348", choices: ["Hongrie", "Autriche", "Slovaquie", "Roumanie"], ans: 0, dur: 25, why: "Sans accès à la mer, au cœur du bassin des Carpates. Le Danube la traverse du nord au sud." },
+  { type: "qcm", kind: "Silhouette, niveau difficile", q: "Quel pays a cette forme ?", shape: "512", reach: 10, choices: ["Oman", "Yémen", "Émirats arabes unis", "Arabie saoudite"], ans: 0, dur: 25, why: "Le petit morceau au nord, c'est la péninsule de Musandam, séparée par les Émirats arabes unis. Elle borde le détroit d'Ormuz." }
+];
 const QUIZZES = {
   bases: { title: "Les bases de la carte", desc: "Lieux, coordonnées, échelle, climatogrammes", questions: Q1 },
   projections: { title: "Projections", desc: "Reconnaître une projection et lire ses déformations", questions: Q2 },
@@ -180,7 +194,8 @@ const QUIZZES = {
   gps: { title: "GPS et coordonnées", desc: "Satellites, précision, formats de coordonnées", questions: Q7 },
   noel: { title: "Spécial Noël", desc: "Père Noël, solstice et traditions, pour le party des Fêtes", questions: Q8 },
   enviro: { title: "Sciences de l'environnement", desc: "Biomes, biodiversité, climat et télédétection", questions: Q9 },
-  formes: { title: "Formes de pays", desc: "Reconnaître un pays à sa silhouette", questions: Q10 }
+  formes: { title: "Formes de pays", desc: "Reconnaître un pays à sa silhouette", questions: Q10 },
+  formes2: { title: "Formes de pays, niveau difficile", desc: "Des silhouettes moins connues, avec enclaves et bandes de terre", questions: Q11 }
 };
 // Quiz notés en classe : evalq.js (privé, hors du dépôt public) + un quiz d'essai fait de questions publiques.
 const EVALZ = { essai: { title: "Quiz d'essai (non noté)", desc: "Pour tester le mode évaluation avec la classe", questions: [Q1[0], Q2[1], Q3[2], Q4[3], Q1[3], Q7[1], Q9[2], Q9[5]] }, ...EVALQ };

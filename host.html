@@ -9,6 +9,32 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
 <script src="/common.js"></script>
 <script src="/build.js"></script>
+<style>
+.dash{position:relative;z-index:1;min-height:100%;background:#fff}
+.dtop{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 40px;border-bottom:1px solid var(--line)}
+.brand{font-family:var(--display);font-weight:800;font-size:1.5rem}.brand span{color:var(--accent)}
+.mono{font-family:var(--mono);font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lk{color:var(--muted);font-weight:600;text-decoration:underline;font-size:.95rem}
+.badge{display:inline-block;font-family:var(--mono);font-size:.72rem;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--wash);color:var(--muted)}
+.dwrap{max-width:1240px;margin:0 auto;padding:36px 40px 48px;display:grid;grid-template-columns:380px 1fr;gap:36px;align-items:start}
+.dside{display:flex;flex-direction:column;gap:14px}
+.today{background:var(--ink);color:#fff;border-radius:6px;padding:28px;display:flex;flex-direction:column;gap:14px}
+.today .mono{color:#9fb3c0}.today h2{font-size:2rem;line-height:1.05}.today p{color:#c9d6de}
+.today .btn{background:var(--accent);align-self:flex-start;text-decoration:none}
+.today hr{border:0;border-top:1px solid #2a4252;width:100%;margin:2px 0}
+.nxt{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;color:#c9d6de}
+.tools{border:1px solid var(--line);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:4px}
+.tools a{display:flex;justify-content:space-between;gap:10px;color:var(--ink);font-weight:600;text-decoration:none;padding:10px 0;border-top:1px solid var(--line)}.tools a:first-of-type{border-top:0}
+.tools a:hover{color:var(--accent)}
+.dmain{display:flex;flex-direction:column;gap:14px}.dhead{display:flex;justify-content:space-between;align-items:end;gap:12px}.dhead h2{font-size:2rem;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.tile{border:1.5px solid var(--line);border-radius:6px;padding:18px;display:flex;flex-direction:column;gap:8px;min-height:130px;text-align:left;background:#fff}
+.tile b{font-family:var(--display);font-size:1.2rem;line-height:1.15}.tile small{color:var(--muted);font-size:.92rem}
+.trow{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}.tile .go{font-weight:700;color:var(--accent)}
+@media (hover:hover){.tile:hover:not(:disabled){border-color:var(--accent);background:#fdf0f5}}
+.tile:disabled{opacity:.5;cursor:default}
+@media (max-width:900px){.dwrap{grid-template-columns:1fr;padding:20px 16px 40px}.dtop{padding:16px}.dtop .mono{display:none}}
+</style>
 </head><body>
 <canvas class="bg" id="bg"></canvas>
 <div id="app"></div>
@@ -22,24 +48,45 @@ const paint=on=>{bg.hidden=!on;if(on)contours(bg,2.3)};
 addEventListener("resize",()=>{if(!bg.hidden)contours(bg,2.3)});
 const LET=["A","B","C","D"];
 
+// Accueil du prof (maquette A, « Tableau de bord ») : le prochain quiz noté à gauche, les quiz en direct à droite.
+let EQ=[];
 function gate(msg){
-  paint(true);$("#home").hidden=true;
-  app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 Techniques géographiques</span><h1>Geoquizz</h1>
-   <p>Lance une partie en direct. Les équipes se joignent avec leur téléphone, sans compte.</p>
-   ${QZ.map((z,i)=>`<label class="qz"><input type="radio" name="qz" value="${z.id}" ${(SEL?z.id===SEL:i===0)?"checked":""}><span><b>${esc(z.title)}</b><small>${esc(z.desc)}, ${z.n} questions</small></span></label>`).join("")}
-   ${AUTH?`<p class="note" style="text-align:center">Connecté · <a href="#" id="out" style="color:var(--muted)">Se déconnecter</a></p>`:credForm()}
-   <p class="err">${msg||""}</p><button class="btn pink" type="submit">Créer une partie</button><a href="/evaluation" style="color:var(--muted);text-align:center;font-weight:600">Quiz notés en classe</a><a href="/corrige" style="color:var(--muted);text-align:center;font-weight:600">Voir le corrigé des quiz</a></form></div>`;
-  if($("#out"))$("#out").onclick=e=>{e.preventDefault();credOut()};
-  $("#f").onsubmit=async e=>{e.preventDefault();const pin=AUTH?credGet():credRead();
-    SEL=(document.querySelector("input[name=qz]:checked")||{}).value;$("#f button").disabled=true;
-    try{await prepare(QZ.find(z=>z.id===SEL),pin,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
-    catch(e){if(e.message==="pin")AUTH=false;return gate(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion, puis réessaie.")}
-    const r=await fetch("/api/new",{method:"POST",body:JSON.stringify({pin,quiz:SEL})});
-    if(!r.ok){if(r.status===403)AUTH=false;return gate(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de créer la partie. Réessaie.")}
-    AUTH=true;
-    try{localStorage.setItem("quizPin",pin)}catch(e){}
-    sess=await r.json();try{localStorage.setItem("quizHost",JSON.stringify(sess))}catch(e){}
-    start();};
+  $("#home").hidden=true;
+  if(!AUTH){paint(true);
+    app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 Techniques géographiques</span><h1>Geoquizz</h1>
+     <p>Portail du prof : jeu en direct, quiz notés et corrigé.</p>${credForm()}<p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
+    $("#f").onsubmit=async e=>{e.preventDefault();const pin=credRead();
+      const r=await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin})}).catch(()=>null);
+      if(!r||!r.ok)return gate("Nom d'utilisateur ou mot de passe refusé.");
+      try{localStorage.setItem("quizPin",pin)}catch(e){}AUTH=true;EQ=await r.json();gate();};
+    return;}
+  paint(false);
+  const t=todayQ(),S=SESSIONQ,ix=S.findIndex(x=>x[1]>=t),cur=ix<0?null:S[ix],now=cur&&cur[1]===t,after=ix<0?null:S[ix+1];
+  const z=cur&&EQ.find(q=>q.id===cur[0]),za=after&&EQ.find(q=>q.id===after[0]);
+  app.innerHTML=`<div class="dash"><div class="dtop"><div class="brand">Geo<span>quizz</span></div><span class="mono">GEO1118 · Portail du prof</span><a href="#" class="lk" id="out">Se déconnecter</a></div>
+   <div class="dwrap"><div class="dside">
+     ${cur?`<div class="today"><span class="mono">${now?"Aujourd'hui":"Prochain quiz noté"} · ${jourQ(cur[1])} · cours ${cur[2]}</span>
+       <h2>Quiz ${ix+1} · ${esc(cur[4])}</h2><p>Quiz noté, individuel, sur la matière du cours ${cur[3]}. ${z?z.n+" questions.":"Questions pas encore écrites."}</p>
+       <a class="btn" href="/evaluation">${z?(now?"Lancer le quiz noté":"Ouvrir les quiz notés"):"Écrire les questions"}</a><hr>
+       <div class="nxt"><span>${after?`Ensuite : Quiz ${ix+2}, ${jourQ(after[1])}`:"C'est le dernier quiz de la session."}</span><span>${after?(za?za.n+" questions":"Questions à venir"):""}</span></div></div>`
+      :`<div class="today"><span class="mono">Quiz notés</span><h2>La session est terminée</h2><a class="btn" href="/evaluation">Voir les quiz notés</a></div>`}
+     <div class="tools"><span class="mono">Outils</span><a href="/evaluation">Les 10 quiz notés : lancer, voir, modifier <span>→</span></a><a href="/corrige">Corrigé de tous les quiz <span>→</span></a><a href="/e" target="_blank">Page des étudiants (quiz notés) <span>→</span></a></div>
+   </div><div class="dmain">
+     <div class="dhead"><div><span class="mono">Jeu en direct · en équipes · pas noté</span><h2>Choisis un quiz et joue</h2></div><span class="badge">${QZ.length} quiz</span></div>
+     <p class="err">${msg||""}</p>
+     <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span class="badge">${q.n} questions</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
+   </div></div></div>`;
+  $("#out").onclick=e=>{e.preventDefault();credOut()};
+  app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>create(b.dataset.q,b));
+}
+async function create(id,btn){
+  const pin=credGet();SEL=id;app.querySelectorAll(".tile").forEach(b=>b.disabled=true);btn.querySelector(".go").textContent="Ouverture…";
+  try{await prepare(QZ.find(z=>z.id===id),pin,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
+  catch(e){if(e.message==="pin")AUTH=false;return gate(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion, puis réessaie.")}
+  const r=await fetch("/api/new",{method:"POST",body:JSON.stringify({pin,quiz:id})});
+  if(!r.ok){if(r.status===403)AUTH=false;return gate(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de créer la partie. Réessaie.")}
+  sess=await r.json();try{localStorage.setItem("quizHost",JSON.stringify(sess))}catch(e){}
+  start();
 }
 function start(){
   conn=connect(()=>({code:sess.code,role:"host",key:sess.key}),m=>{if(m.t==="state"){off=m.now-Date.now();ST=m;need(m.q).then(render)}},null);
@@ -131,5 +178,5 @@ function final(){
   requestAnimationFrame(()=>requestAnimationFrame(()=>app.querySelectorAll(".blk").forEach(f=>f.style.height=f.dataset.h+"vh")));
 }
 $("#home").onclick=()=>{if(!ST||ST.phase==="lobby"||ST.phase==="final"||confirm("Quitter la partie en cours et revenir à l'accueil ?"))newGame()};
-Promise.all([loadMap(),credOk().then(v=>{AUTH=v}),fetch("/api/quizzes").then(r=>r.json()).then(z=>{QZ=z}).catch(()=>{})]).then(()=>{ if(sess&&sess.code)start(); else gate(); });
+Promise.all([loadMap(),fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin:credGet()})}).then(async r=>{AUTH=r.ok;if(r.ok)EQ=await r.json()}).catch(()=>{}),fetch("/api/quizzes").then(r=>r.json()).then(z=>{QZ=z}).catch(()=>{})]).then(()=>{ if(sess&&sess.code)start(); else gate(); });
 </script></body></html>
