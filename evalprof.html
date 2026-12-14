@@ -92,7 +92,7 @@ function draw(){
   if(!$("#lv")){
     let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}
     app.innerHTML=`<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min</span></div>
-     <div class="live"><div class="panel"><p>Sur ton téléphone ou ton portable, ouvre</p><div class="url">${esc(url)}</div><p>et entre le code du quiz</p><div class="big">${ST.code}</div>${qr?`<div class="qr">${qr}</div>`:""}</div>
+     <div class="live"><div class="panel"><p>Sur ton téléphone ou ton portable, ouvre</p><div class="url">${esc(url)}</div><p>ou scanne ce code QR. Aucun code à taper.</p>${qr?`<div class="qr">${qr}</div>`:""}<p class="note">Quiz <span class="big" style="font-size:inherit;letter-spacing:.1em">${ST.code}</span></p></div>
       <div class="panel"><div class="clock" id="clk"></div><div class="stats" id="stats"></div><div class="acts" id="acts"></div><div id="res"></div></div></div>
      <div class="panel"><h2>Étudiants</h2><div class="grid" id="grid"></div></div></div>`;
     cancelAnimationFrame(raf);clock();

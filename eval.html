@@ -46,7 +46,7 @@ function gate(msg){
   const c=QC||(S&&S.typed)||"",P=(S&&(S.first||S.last||S.sid)?S:null)||ME||{};
   // Le QR du prof remplit le code du quiz; le téléphone se souvient du nom et du code permanent.
   const short=!full&&ME&&ME.first&&ME.last&&ME.sid&&(!S||!S.first||(S.first===ME.first&&S.last===ME.last&&S.sid===ME.sid));
-  const codeRow=QC?`<input type="hidden" id="code" value="${esc(QC)}"><p class="hint">Quiz <b>${esc(QC)}</b></p>`:`<label for="code">Code du quiz (sur l'écran du prof)</label><input class="inp codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(c.toUpperCase().slice(0,4))}">`;
+  const codeRow=`<input type="hidden" id="code" value="${esc(QC)}">`;
   const who=short?`<input type="hidden" id="first" value="${esc(ME.first)}"><input type="hidden" id="last" value="${esc(ME.last)}"><input type="hidden" id="sid" value="${esc(ME.sid)}">
    <div class="me"><span class="hint">Tu es</span><strong>${esc(ME.first)} ${esc(ME.last)}</strong><span class="hint">Code permanent ${esc(ME.sid)}</span></div>
    <button class="lnk" type="button" id="notme">Ce n'est pas moi</button>`
@@ -59,17 +59,17 @@ function gate(msg){
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
   if($("#notme"))$("#notme").onclick=()=>{full=true;ME=null;try{localStorage.removeItem("quizMoi")}catch(e){}if(S){S.first=S.last=S.sid="";S.tok=null;keep()}gate()};
   $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.toUpperCase().replace(/[\s-]/g,""),first=$("#first").value.trim(),last=$("#last").value.trim();
-    if(!/^[A-Z]{4}$/.test(code))return gate("Le code du quiz a quatre lettres.");
     if(!first||!last)return keepForm(code,sid,first,last,"Écris ton prénom et ton nom.");
     if(!/^[A-Z0-9]{6,14}$/.test(sid))return keepForm(code,sid,first,last,"Écris ton code permanent : 4 lettres et 8 chiffres, par exemple ABCD12345678.");
-    S={code,sid,first,last,tok:S&&S.code===code&&S.sid===sid?S.tok:null};join();};
+    if(code&&!/^[A-Z]{4}$/.test(code))return gate("Lien invalide. Ouvre la page sans code.");
+    S={code,sid,first,last,tok:S&&S.sid===sid?S.tok:null};join();};
 }
 function keepForm(code,sid,first,last,msg){S={...(S||{}),code,typed:code,sid,first,last};gate(msg)
 }
 function stop(){clearInterval(poll);poll=null;cancelAnimationFrame(timer)}
 async function join(){
-  try{const r=await api("join",{});S.tok=r.tok;keep();keepMe();got(r)}
-  catch(e){if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate(QC?"Ce quiz n'existe plus. Scanne le code QR affiché maintenant.":"Quiz introuvable. Vérifie le code.")}gate(esc(e.message))}
+  try{const r=await api("join",{});S.tok=r.tok;if(r.code)S.code=r.code;keep();keepMe();got(r)}
+  catch(e){if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate(QC?"Ce quiz n'existe plus. Scanne le code QR affiché maintenant.":"Aucun quiz n'est ouvert pour l'instant. Attends que le prof le lance, puis clique sur Entrer.")}gate(esc(e.message))}
 }
 async function refresh(full){
   try{got(await api("poll",{full:!!full}))}
@@ -85,7 +85,8 @@ function got(r){
 function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${R.n} questions.</p></div></div>`}
 function fin(){
   stop();paint(true);
-  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">Quiz remis</div><p>Tu as répondu à ${R.nans} question${R.nans>1?"s":""} sur ${R.n}. Tes réponses sont enregistrées.</p><p class="hint">Tu peux fermer cette page.</p></div></div>`;
+  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">Quiz remis</div><p>Tu as répondu à ${R.nans} question${R.nans>1?"s":""} sur ${R.n}. Tes réponses sont enregistrées.</p><p class="hint">Tu peux fermer cette page.</p><button class="lnk" id="next" style="align-self:center">Faire un autre quiz</button></div></div>`;
+  $("#next").onclick=()=>{S={first:S.first,last:S.last,sid:S.sid};keep();history.replaceState(null,"","/e");location.reload()};
 }
 const left=()=>R.ends-(Date.now()+off);
 const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};

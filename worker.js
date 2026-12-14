@@ -207,15 +207,26 @@ export default {
       for (let k = 0; k < 6; k++) {
         const code = rid(4), key = rid(16);
         const r = await env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz, mins, allow }) });
-        if (r.ok) return json({ code, key });
+        if (r.ok) {
+          // Le dernier quiz ouvert par le prof devient le quiz courant : l'étudiant n'a pas de code à taper.
+          await env.ROOM.get(env.ROOM.idFromName("E-CUR")).fetch("https://evcur/set", { method: "POST", body: JSON.stringify({ code }) });
+          return json({ code, key });
+        }
       }
       return json({ error: "busy" }, 503);
     }
     if (u.pathname.startsWith("/api/eval/") && req.method === "POST") {
       const op = u.pathname.slice(10), b = await req.json().catch(() => ({}));
-      const code = String(b.code || "").toUpperCase();
+      let code = String(b.code || "").toUpperCase(), auto = false;
+      if (!code && op === "join") {
+        const c = await (await env.ROOM.get(env.ROOM.idFromName("E-CUR")).fetch("https://evcur/get")).json();
+        if (!c.code) return json({ error: "aucun" }, 404);
+        code = b.code = c.code; auto = true;
+      }
       if (!/^[A-Z]{4}$/.test(code) || !/^[a-z]+$/.test(op)) return json({ error: "code" }, 400);
-      return env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/" + op, { method: "POST", body: JSON.stringify(b) });
+      const r = await env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/" + op, { method: "POST", body: JSON.stringify(b) });
+      if (!auto || !r.ok) return r;
+      return json({ ...(await r.json()), code });
     }
     if (u.pathname.startsWith("/a/")) {
       const key = u.pathname.slice(3);
@@ -263,6 +274,10 @@ export class Room extends DurableObject {
       if (req.method === "PUT") { await this.ctx.storage.put(k, { t: req.headers.get("content-type"), b: await req.arrayBuffer() }); return json({ ok: true }); }
       const v = await this.ctx.storage.get(k);
       return v ? new Response(v.b, { headers: { "content-type": v.t, "cache-control": "public, max-age=604800" } }) : json({ error: "absent" }, 404);
+    }
+    if (u.hostname === "evcur") {
+      if (u.pathname === "/set") { await this.ctx.storage.put("cur", (await req.json()).code); return json({ ok: true }); }
+      return json({ code: (await this.ctx.storage.get("cur")) || null });
     }
     if (u.hostname === "ev") return this.evOp(u.pathname.slice(1), await req.json().catch(() => ({})));
     const S = await this.load();
