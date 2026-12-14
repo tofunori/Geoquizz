@@ -19,6 +19,8 @@
 .saved{font-family:var(--mono);font-size:.85rem;color:var(--good);min-height:1.2em}
 .confirm{border:2px solid var(--ink);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;background:#fff}
 .confirm .row{display:flex;gap:10px;flex-wrap:wrap}
+.me{display:flex;flex-direction:column;gap:2px;border:2px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--wash)} .me strong{font-size:1.5rem;color:var(--ink)}
+.lnk{background:none;border:0;padding:0;text-decoration:underline;color:var(--muted);font:inherit;align-self:flex-start;cursor:pointer}
 /* Portable : plus grand et plus aéré */
 @media (min-width:1000px) and (min-height:600px){.play{max-width:960px;font-size:1.25rem;gap:20px;padding-top:40px}.play h2{font-size:2.1rem}.dots button{width:46px;height:46px;font-size:1.1rem}.ebar .left{font-size:1.8rem}.opt{padding:.85em 1.1em;font-size:1.3rem}.nav .btn{font-size:1.2rem}}
 </style>
@@ -26,10 +28,13 @@
 <canvas class="bg" id="bg"></canvas>
 <div id="app"></div>
 <script>
-// Quiz noté en classe : code du quiz (lettres), prénom, nom et code étudiant (chiffres).
+// Quiz noté en classe : code du quiz (lettres, rempli par le QR), prénom, nom et code étudiant (chiffres, gardés sur le téléphone).
 const app=$("#app"),bg=$("#bg"),LET=["A","B","C","D"];
 let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),pend={};
+let ME=null,full=false;const QC=(new URLSearchParams(location.search).get("c")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
 try{S=JSON.parse(localStorage.getItem("quizEval")||"null")}catch(e){}
+try{ME=JSON.parse(localStorage.getItem("quizMoi")||"null")}catch(e){}
+const keepMe=()=>{if(S&&S.first&&S.last&&S.sid){ME={first:S.first,last:S.last,sid:S.sid};try{localStorage.setItem("quizMoi",JSON.stringify(ME))}catch(e){}}};
 const keep=()=>{try{S?localStorage.setItem("quizEval",JSON.stringify(S)):localStorage.removeItem("quizEval")}catch(e){}};
 const paint=on=>{bg.hidden=!on;if(on)contours(bg,7.7)};
 async function api(op,body){
@@ -38,30 +43,37 @@ async function api(op,body){
 }
 function gate(msg){
   stop();paint(true);
-  const c=new URLSearchParams(location.search).get("c")||(S&&S.code)||"";
+  const c=QC||(S&&S.typed)||"",P=(S&&(S.first||S.last||S.sid)?S:null)||ME||{};
+  // Le QR du prof remplit le code du quiz; le téléphone se souvient du nom et du code étudiant.
+  const short=!full&&ME&&ME.first&&ME.last&&ME.sid&&(!S||!S.first||(S.first===ME.first&&S.last===ME.last&&S.sid===ME.sid));
+  const codeRow=QC?`<input type="hidden" id="code" value="${esc(QC)}"><p class="hint">Quiz <b>${esc(QC)}</b></p>`:`<label for="code">Code du quiz (sur l'écran du prof)</label><input class="inp codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(c.toUpperCase().slice(0,4))}">`;
+  const who=short?`<input type="hidden" id="first" value="${esc(ME.first)}"><input type="hidden" id="last" value="${esc(ME.last)}"><input type="hidden" id="sid" value="${esc(ME.sid)}">
+   <div class="me"><span class="hint">Tu es</span><strong>${esc(ME.first)} ${esc(ME.last)}</strong><span class="hint">Code étudiant ${esc(ME.sid)}</span></div>
+   <button class="lnk" type="button" id="notme">Ce n'est pas moi</button>`
+   :`<label for="first">Prénom</label><input class="inp" id="first" maxlength="40" autocomplete="given-name" value="${esc(P.first||"")}">
+   <label for="last">Nom</label><input class="inp" id="last" maxlength="40" autocomplete="family-name" value="${esc(P.last||"")}">
+   <label for="sid">Ton code étudiant (donné par le prof)</label><input class="inp num" id="sid" maxlength="8" inputmode="numeric" autocomplete="off" value="${esc(P.sid||"")}">`;
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz en classe</span><h1>Geoquizz</h1>
-   <label for="code">Code du quiz</label><input class="inp codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(c.toUpperCase().slice(0,4))}">
-   <label for="first">Prénom</label><input class="inp" id="first" maxlength="40" autocomplete="given-name" value="${esc(S&&S.first||"")}">
-   <label for="last">Nom</label><input class="inp" id="last" maxlength="40" autocomplete="family-name" value="${esc(S&&S.last||"")}">
-   <label for="sid">Ton code étudiant (donné par le prof)</label><input class="inp num" id="sid" maxlength="8" inputmode="numeric" autocomplete="off" value="${esc(S&&S.sid||"")}">
+   ${codeRow}${who}
    <p class="hint">Seul, sans documentation ni IA.</p>
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
+  if($("#notme"))$("#notme").onclick=()=>{full=true;ME=null;try{localStorage.removeItem("quizMoi")}catch(e){}if(S){S.first=S.last=S.sid="";S.tok=null;keep()}gate()};
   $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.trim(),first=$("#first").value.trim(),last=$("#last").value.trim();
     if(!/^[A-Z]{4}$/.test(code))return gate("Le code du quiz a quatre lettres.");
     if(!first||!last)return keepForm(code,sid,first,last,"Écris ton prénom et ton nom.");
     if(!/^\d{1,8}$/.test(sid))return keepForm(code,sid,first,last,"Ton code étudiant contient seulement des chiffres.");
     S={code,sid,first,last,tok:S&&S.code===code&&S.sid===sid?S.tok:null};join();};
 }
-function keepForm(code,sid,first,last,msg){S={...(S||{}),code,sid,first,last};gate(msg)
+function keepForm(code,sid,first,last,msg){S={...(S||{}),code,typed:code,sid,first,last};gate(msg)
 }
 function stop(){clearInterval(poll);poll=null;cancelAnimationFrame(timer)}
 async function join(){
-  try{const r=await api("join",{});S.tok=r.tok;keep();got(r)}
-  catch(e){if(e.status===404){S=null;keep();return gate("Quiz introuvable. Vérifie le code.")}gate(esc(e.message))}
+  try{const r=await api("join",{});S.tok=r.tok;keep();keepMe();got(r)}
+  catch(e){if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate(QC?"Ce quiz n'existe plus. Scanne le code QR affiché maintenant.":"Quiz introuvable. Vérifie le code.")}gate(esc(e.message))}
 }
 async function refresh(full){
   try{got(await api("poll",{full:!!full}))}
-  catch(e){if(e.status===401){S.tok=null;keep();return gate("Reconnecte-toi avec ton code.")}if(e.status===404){S=null;keep();return gate("Ce quiz est terminé.")}}
+  catch(e){if(e.status===401){S.tok=null;keep();return gate("Reconnecte-toi avec ton code.")}if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate("Ce quiz est terminé.")}}
 }
 function got(r){
   R=r;off=r.now-Date.now();
@@ -125,5 +137,5 @@ function ask(){
   $("#no").onclick=()=>{$("#cf").innerHTML=""};
   $("#yes").onclick=async()=>{$("#yes").disabled=true;try{const r=await api("submit",{});R=r;fin()}catch(e){$("#yes").disabled=false;$("#cf").insertAdjacentHTML("beforeend",`<p class="err">Pas de réseau. Réessaie.</p>`)}};
 }
-if(S&&S.code&&S.sid&&S.tok)join();else gate();
+if(S&&S.code&&S.sid&&S.tok&&(!QC||QC===S.code))join();else gate();
 </script></body></html>
