@@ -387,7 +387,7 @@ export class Room extends DurableObject {
     } else if (q.type === "num") {
       const x = Number(v); if (!isFinite(x)) return null; p = Math.abs(x - q.ans) <= Math.abs(q.ans) * 0.02 ? 1 : 0; val = x;
     } else {
-      val = String(v).slice(0, 80); if (!opts || !opts.includes(val)) return null;
+      val = String(v).slice(0, 200); if (!opts || !opts.includes(val)) return null;
       p = val === (q.type === "qcm" ? q.choices[q.ans] : q.ville) ? 1 : 0;
     }
     const base = Math.round(1000 * p), bonus = p > 0 ? Math.round(500 * p * Math.max(0, 1 - sec / q.dur)) : 0;
