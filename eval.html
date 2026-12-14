@@ -28,7 +28,7 @@
 <canvas class="bg" id="bg"></canvas>
 <div id="app"></div>
 <script>
-// Quiz noté en classe : code du quiz (lettres, rempli par le QR), prénom, nom et code étudiant (chiffres, gardés sur le téléphone).
+// Quiz noté en classe : code du quiz (lettres, rempli par le QR), prénom, nom et code permanent UQTR (gardés sur le téléphone).
 const app=$("#app"),bg=$("#bg"),LET=["A","B","C","D"];
 let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),pend={};
 let ME=null,full=false;const QC=(new URLSearchParams(location.search).get("c")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
@@ -44,24 +44,24 @@ async function api(op,body){
 function gate(msg){
   stop();paint(true);
   const c=QC||(S&&S.typed)||"",P=(S&&(S.first||S.last||S.sid)?S:null)||ME||{};
-  // Le QR du prof remplit le code du quiz; le téléphone se souvient du nom et du code étudiant.
+  // Le QR du prof remplit le code du quiz; le téléphone se souvient du nom et du code permanent.
   const short=!full&&ME&&ME.first&&ME.last&&ME.sid&&(!S||!S.first||(S.first===ME.first&&S.last===ME.last&&S.sid===ME.sid));
   const codeRow=QC?`<input type="hidden" id="code" value="${esc(QC)}"><p class="hint">Quiz <b>${esc(QC)}</b></p>`:`<label for="code">Code du quiz (sur l'écran du prof)</label><input class="inp codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(c.toUpperCase().slice(0,4))}">`;
   const who=short?`<input type="hidden" id="first" value="${esc(ME.first)}"><input type="hidden" id="last" value="${esc(ME.last)}"><input type="hidden" id="sid" value="${esc(ME.sid)}">
-   <div class="me"><span class="hint">Tu es</span><strong>${esc(ME.first)} ${esc(ME.last)}</strong><span class="hint">Code étudiant ${esc(ME.sid)}</span></div>
+   <div class="me"><span class="hint">Tu es</span><strong>${esc(ME.first)} ${esc(ME.last)}</strong><span class="hint">Code permanent ${esc(ME.sid)}</span></div>
    <button class="lnk" type="button" id="notme">Ce n'est pas moi</button>`
    :`<label for="first">Prénom</label><input class="inp" id="first" maxlength="40" autocomplete="given-name" value="${esc(P.first||"")}">
    <label for="last">Nom</label><input class="inp" id="last" maxlength="40" autocomplete="family-name" value="${esc(P.last||"")}">
-   <label for="sid">Ton code étudiant (donné par le prof)</label><input class="inp num" id="sid" maxlength="8" inputmode="numeric" autocomplete="off" value="${esc(P.sid||"")}">`;
+   <label for="sid">Ton code permanent UQTR</label><input class="inp num" id="sid" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD12345678" style="text-transform:uppercase" value="${esc(P.sid||"")}">`;
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz en classe</span><h1>Geoquizz</h1>
    ${codeRow}${who}
    <p class="hint">Seul, sans documentation ni IA.</p>
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
   if($("#notme"))$("#notme").onclick=()=>{full=true;ME=null;try{localStorage.removeItem("quizMoi")}catch(e){}if(S){S.first=S.last=S.sid="";S.tok=null;keep()}gate()};
-  $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.trim(),first=$("#first").value.trim(),last=$("#last").value.trim();
+  $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.toUpperCase().replace(/[\s-]/g,""),first=$("#first").value.trim(),last=$("#last").value.trim();
     if(!/^[A-Z]{4}$/.test(code))return gate("Le code du quiz a quatre lettres.");
     if(!first||!last)return keepForm(code,sid,first,last,"Écris ton prénom et ton nom.");
-    if(!/^\d{1,8}$/.test(sid))return keepForm(code,sid,first,last,"Ton code étudiant contient seulement des chiffres.");
+    if(!/^[A-Z0-9]{6,14}$/.test(sid))return keepForm(code,sid,first,last,"Écris ton code permanent : 4 lettres et 8 chiffres, par exemple ABCD12345678.");
     S={code,sid,first,last,tok:S&&S.code===code&&S.sid===sid?S.tok:null};join();};
 }
 function keepForm(code,sid,first,last,msg){S={...(S||{}),code,typed:code,sid,first,last};gate(msg)

@@ -202,7 +202,7 @@ export default {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
       if (!EVALZ[b.quiz]) return json({ error: "quiz" }, 400);
-      const allow = Array.isArray(b.allow) ? [...new Set(b.allow.map((x) => String(x).trim()).filter((x) => /^\d{1,8}$/.test(x)))].slice(0, 300) : [];
+      const allow = Array.isArray(b.allow) ? [...new Set(b.allow.map((x) => String(x).toUpperCase().replace(/[\s-]/g, "")).filter((x) => /^[A-Z0-9]{6,14}$/.test(x)))].slice(0, 300) : [];
       const mins = Math.min(60, Math.max(1, Number(b.mins) || 10));
       for (let k = 0; k < 6; k++) {
         const code = rid(4), key = rid(16);
@@ -284,7 +284,7 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   // ---------- Mode évaluation (quiz notés) ----------
-  // Aucun nom : seulement un code étudiant en chiffres. Le prof télécharge les résultats, puis efface tout.
+  // Prénom, nom et code permanent UQTR (choix de Thierry). Le prof télécharge les résultats, puis efface tout.
   async evOp(op, b) {
     if (this.E === undefined) this.E = (await this.ctx.storage.get("E")) || null;
     const E = this.E, now = Date.now();
@@ -317,11 +317,11 @@ export class Room extends DurableObject {
       return out({ ...head, list, missing: E.allow.filter((x) => !E.st[x]) });
     }
     // Côté étudiant
-    const sid = String(b.sid || "").trim();
-    if (!/^\d{1,8}$/.test(sid)) return json({ error: "Ton code étudiant contient seulement des chiffres." }, 400);
+    const sid = String(b.sid || "").toUpperCase().replace(/[\s-]/g, "");
+    if (!/^[A-Z0-9]{6,14}$/.test(sid)) return json({ error: "Écris ton code permanent : 4 lettres et 8 chiffres, par exemple ABCD12345678." }, 400);
     let s = E.st[sid];
     if (op === "join") {
-      if (E.allow.length && !E.allow.includes(sid)) return json({ error: "Ce code étudiant n'est pas sur la liste. Vérifie-le." }, 403);
+      if (E.allow.length && !E.allow.includes(sid)) return json({ error: "Ce code permanent n'est pas sur la liste du prof. Vérifie-le." }, 403);
       const first = nm(b.first), last = nm(b.last);
       if (!s && (!first || !last)) return json({ error: "Écris ton prénom et ton nom." }, 400);
       if (!s) {

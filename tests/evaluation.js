@@ -13,15 +13,16 @@ async function mk(vp){const c=await b.newContext({viewport:vp,acceptDownloads:tr
   const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|404|403|409|401/.test(m.text()))errs.push(m.text())});p.on('dialog',d=>d.accept(d.type()==='prompt'?'24':undefined));return p;}
 // Prof
 const h=await mk({width:1440,height:900});
-await h.goto(B+'/evaluation');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('#gen');
-const [dl1]=await Promise.all([h.waitForEvent('download'),h.click('#gen')]);const fcodes=path.join(DL,'codes.csv');await dl1.saveAs(fcodes);
-const codes=fs.readFileSync(fcodes,'utf8').trim().split('\n').slice(1).map(l=>l.split(';')[0]);console.log('codes',codes.length,codes.slice(0,4).join(','));
+await h.goto(B+'/evaluation');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('#allow');
+// Codes permanents fictifs (4 lettres et 8 chiffres), collés comme une liste de classe
+const codes=Array.from({length:24},(_,i)=>'TEST'+String(10000000+i*37).slice(0,8));await h.fill('#allow',codes.join('\n'));console.log('codes',codes.length,codes.slice(0,2).join(','));
 await h.screenshot({path:CAP+'e-setup.png',fullPage:true});
 await h.click('#go');await h.waitForSelector('.big',{timeout:120000});const code=(await h.textContent('.big')).trim();console.log('quiz',code);
 // Étudiants navigateur
-const ps=[];for(let i=0;i<3;i++){const p=await mk({width:390,height:844});await p.goto(B+'/e?c='+code);await p.fill('#first','Prénom'+i);await p.fill('#last','Nom'+i);await p.fill('#sid',codes[i]);await p.click('#f button');await p.waitForSelector('.pulse');ps.push(p)}
+const ps=[];for(let i=0;i<3;i++){const p=await mk({width:390,height:844});await p.goto(B+'/e?c='+code);await p.fill('#first','Prénom'+i);await p.fill('#last','Nom'+i);await p.fill('#sid',i===1?codes[i].toLowerCase().replace(/(....)/,'$1 '):codes[i]);await p.click('#f button');await p.waitForSelector('.pulse');ps.push(p)}
 // Mauvais code et deuxième appareil
-const bad=await mk({width:390,height:844});await bad.goto(B+'/e?c='+code);await bad.fill('#sid','12');await bad.click('#f button');await bad.waitForTimeout(300);console.log('sans nom :',await bad.textContent('.err'));await bad.fill('#first','Autre');await bad.fill('#last','Appareil');await bad.click('#f button');await bad.waitForTimeout(500);console.log('code hors liste :',await bad.textContent('.err'));
+const bad=await mk({width:390,height:844});await bad.goto(B+'/e?c='+code);await bad.fill('#sid','abcd 9999 9999');await bad.click('#f button');await bad.waitForTimeout(300);console.log('sans nom :',await bad.textContent('.err'));await bad.fill('#first','Autre');await bad.fill('#last','Appareil');await bad.click('#f button');await bad.waitForTimeout(500);console.log('code hors liste :',await bad.textContent('.err'));
+await bad.fill('#sid','12');await bad.click('#f button');await bad.waitForTimeout(300);console.log('code mal formé :',await bad.textContent('.err'));
 await bad.fill('#sid',codes[0]);await bad.click('#f button');await bad.waitForTimeout(500);console.log('2e appareil :',await bad.textContent('.err'));
 // Corrigé pour un étudiant parfait
 const cor=(await post('/api/corrige',{pin:'test'})).j;const byQ={};for(const z of cor)for(const q of z.questions)byQ[q.q+(q.clim?q.clim.t[0]:"")]=q;
