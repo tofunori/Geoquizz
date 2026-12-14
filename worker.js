@@ -196,6 +196,20 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 const nm = (x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 40);
 // Entrée du prof : nom d'utilisateur et mot de passe (secrets HOST_USER et HOST_PIN), envoyés ensemble « nom:mot de passe ».
 const pinOk = (env, pin) => { if (!env.HOST_PIN || !env.HOST_USER) return false; const s = String(pin || ""), i = s.indexOf(":"); return i > 0 && s.slice(0, i).trim().toLowerCase() === env.HOST_USER.trim().toLowerCase() && s.slice(i + 1).trim() === env.HOST_PIN.trim(); };
+// Banque modifiable des quiz notés : le prof modifie les questions dans le portail. Version gardée dans le Durable Object « QBANK »,
+// jamais dans le dépôt public. Sans version modifiée, on prend evalq.js.
+const bank = (env) => env.ROOM.get(env.ROOM.idFromName("QBANK"));
+const bankAll = async (env) => (await (await bank(env).fetch("https://qbank/all")).json()) || {};
+const evalAll = async (env) => { const B = await bankAll(env), Z = { ...EVALZ }; for (const [k, v] of Object.entries(B)) Z[k] = { title: v.title || (EVALZ[k] && EVALZ[k].title) || k, desc: (EVALZ[k] && EVALZ[k].desc) || "", questions: v.questions, edited: true }; return Z; };
+const KEEP = ["proj", "grat", "tissot", "fig", "thema", "topo", "sat", "chart", "point", "ville", "shape", "reach", "minA", "lat", "lon", "tol", "max", "unit", "prefix"];
+const cleanQ = (q) => {
+  const s = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const o = { type: ["qcm", "clic", "num", "climat"].includes(q.type) ? q.type : "qcm", kind: s(q.kind, 40) || "Question", q: s(q.q, 500), dur: Math.min(300, Math.max(10, Number(q.dur) || 50)), why: s(q.why, 800) };
+  for (const k of KEEP) if (q[k] !== undefined) o[k] = q[k];
+  if (o.type === "qcm") { o.choices = (Array.isArray(q.choices) ? q.choices : []).map((c) => s(c, 200)).filter(Boolean).slice(0, 6); o.ans = Math.min(o.choices.length - 1, Math.max(0, Number(q.ans) || 0)); if (o.choices.length < 2) return null; }
+  else if (o.type === "num") o.ans = Number(q.ans) || 0;
+  return o.q ? o : null;
+};
 const fullQ = (q) => ({ ...q, data: q.thema ? SA : undefined, clim: q.ville ? { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p } : undefined });
 
 export default {
@@ -212,17 +226,34 @@ export default {
     if (u.pathname === "/api/eval/quizzes" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
-      return json(Object.entries(EVALZ).map(([id, z]) => ({ id, title: z.title, desc: z.desc, n: z.questions.length, assets: assetsOf(z.questions), kinds: z.questions.map((q) => q.kind) })));
+      return json(Object.entries(await evalAll(env)).map(([id, z]) => ({ id, title: z.title, desc: z.desc, edited: !!z.edited, orig: !!EVALZ[id], n: z.questions.length, assets: assetsOf(z.questions), kinds: z.questions.map((q) => q.kind) })));
+    }
+    if (u.pathname.startsWith("/api/bank/") && req.method === "POST") {
+      const b = await req.json().catch(() => ({})), op = u.pathname.slice(10), quiz = String(b.quiz || "");
+      if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
+      if (!/^[a-z0-9]{1,20}$/.test(quiz) || quiz === "essai") return json({ error: "quiz" }, 400);
+      if (op === "get") { const Z = (await evalAll(env))[quiz]; return json({ quiz, title: Z ? Z.title : "", edited: !!(Z && Z.edited), orig: !!EVALZ[quiz], questions: Z ? Z.questions.map(fullQ) : [] }); }
+      if (op === "save") {
+        const qs = (Array.isArray(b.questions) ? b.questions : []).slice(0, 60).map(cleanQ).filter(Boolean);
+        if (!qs.length) return json({ error: "vide" }, 400);
+        const v = { title: String(b.title || "").trim().slice(0, 120), questions: qs, at: Date.now() };
+        if (JSON.stringify(v).length > 120000) return json({ error: "taille" }, 413);
+        await bank(env).fetch("https://qbank/set", { method: "POST", body: JSON.stringify({ quiz, v }) });
+        return json({ ok: true, n: qs.length });
+      }
+      if (op === "reset") { await bank(env).fetch("https://qbank/set", { method: "POST", body: JSON.stringify({ quiz, v: null }) }); return json({ ok: true }); }
+      return json({ error: "op" }, 400);
     }
     if (u.pathname === "/api/eval/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
-      if (!EVALZ[b.quiz]) return json({ error: "quiz" }, 400);
+      const ZZ = (await evalAll(env))[b.quiz];
+      if (!ZZ) return json({ error: "quiz" }, 400);
       const allow = Array.isArray(b.allow) ? [...new Set(b.allow.map((x) => String(x).toUpperCase().replace(/[\s-]/g, "")).filter((x) => /^[A-Z0-9]{6,14}$/.test(x)))].slice(0, 300) : [];
       const mins = Math.min(60, Math.max(1, Number(b.mins) || 10));
       for (let k = 0; k < 6; k++) {
         const code = rid(4), key = rid(16);
-        const r = await env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz, mins, allow }) });
+        const r = await env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz, mins, allow, title: ZZ.title, qs: ZZ.questions }) });
         if (r.ok) {
           // Le dernier quiz ouvert par le prof devient le quiz courant : l'étudiant n'a pas de code à taper.
           await env.ROOM.get(env.ROOM.idFromName("E-CUR")).fetch("https://evcur/set", { method: "POST", body: JSON.stringify({ code }) });
@@ -259,7 +290,8 @@ export default {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
       const list = (Z, ev) => Object.entries(Z).map(([id, z]) => ({ id: ev ? "note-" + id : id, eval: ev, title: z.title, desc: z.desc, assets: assetsOf(z.questions), questions: z.questions.map(fullQ) }));
-      return json([...list(QUIZZES, false), ...list(EVALQ, true)]);
+      const EA = await evalAll(env); delete EA.essai;
+      return json([...list(QUIZZES, false), ...list(EA, true)]);
     }
     if (u.pathname === "/api/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
@@ -290,6 +322,10 @@ export class Room extends DurableObject {
       if (req.method === "PUT") { await this.ctx.storage.put(k, { t: req.headers.get("content-type"), b: await req.arrayBuffer() }); return json({ ok: true }); }
       const v = await this.ctx.storage.get(k);
       return v ? new Response(v.b, { headers: { "content-type": v.t, "cache-control": "public, max-age=604800" } }) : json({ error: "absent" }, 404);
+    }
+    if (u.hostname === "qbank") {
+      if (u.pathname === "/set") { const b = await req.json(), all = (await this.ctx.storage.get("bank")) || {}; if (b.v) all[b.quiz] = b.v; else delete all[b.quiz]; await this.ctx.storage.put("bank", all); return json({ ok: true }); }
+      return json((await this.ctx.storage.get("bank")) || {});
     }
     if (u.hostname === "evcur") {
       if (u.pathname === "/set") { await this.ctx.storage.put("cur", (await req.json()).code); return json({ ok: true }); }
@@ -322,12 +358,12 @@ export class Room extends DurableObject {
     const out = async (o, st = 200) => { if (this.dirty) { await this.ctx.storage.put("E", this.E); this.dirty = false; } return json(o, st); };
     if (op === "init") {
       if (E) return json({ error: "exists" }, 409);
-      this.E = { code: b.code, key: b.key, quiz: b.quiz, mins: b.mins, allow: b.allow || [], phase: "lobby", t0: 0, ends: 0, created: now, st: {} };
+      this.E = { code: b.code, key: b.key, quiz: b.quiz, title: b.title, qs: b.qs, mins: b.mins, allow: b.allow || [], phase: "lobby", t0: 0, ends: 0, created: now, st: {} };
       await this.ctx.storage.put("E", this.E); await this.ctx.storage.setAlarm(now + 24 * 3600 * 1000);
       return json({ ok: true });
     }
     if (!E) return json({ error: "inconnu" }, 404);
-    const Z = EVALZ[E.quiz], QS = Z.questions;
+    const Z = E.qs ? { title: E.title, questions: E.qs } : EVALZ[E.quiz], QS = Z.questions;
     if (E.phase === "open" && now > E.ends + 5000) { E.phase = "closed"; for (const s of Object.values(E.st)) if (!s.done) { s.done = true; s.at = E.ends; } this.dirty = true; }
     if (["state", "start", "more", "close", "unlock", "export", "wipe"].includes(op)) {
       if (b.key !== E.key) return json({ error: "cle" }, 403);

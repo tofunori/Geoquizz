@@ -46,6 +46,13 @@ textarea.inp{font-family:var(--mono);font-size:1rem;min-height:110px;resize:vert
 @media (max-width:860px){.pjmain{grid-template-columns:1fr}}
 .qrow{display:flex;align-items:center;gap:16px;padding:12px 4px;border-top:1px solid var(--line)}
 .qrow:first-child{border-top:0}
+.qe{gap:10px}.qeh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.qe textarea.inp{font-family:var(--body);min-height:0;font-size:1.05rem}
+.ecs{display:flex;flex-direction:column;gap:6px}.ecl{display:flex;align-items:center;gap:10px}.ecl input[type=radio]{width:22px;height:22px;accent-color:var(--good);flex:none}
+.ecl:has(input:checked) .ec{border-color:var(--good);background:var(--goodbg)}
+.ec{font-size:1rem;padding:.5em .7em}.ed{width:6em;display:inline-block;margin:0 .4em;font-size:1rem;padding:.4em .6em}
+.edtitle{font-family:var(--display);font-weight:700;font-size:1.8rem}
+.lnk:disabled{opacity:.35;cursor:default}
 .qrow.hot{background:var(--wash);border-radius:4px;padding:12px}
 .qrow.later .qi b{color:var(--muted)}
 .qn{font-family:var(--display);font-weight:800;font-size:1.6rem;width:1.6em;text-align:center;color:var(--accent)}
@@ -100,7 +107,8 @@ function setup(msg){
     return `<div class="qrow${now||nx?" hot":""}${z?"":" later"}"><div class="qn">${i+1}</div>
      <div class="qi"><b>Quiz ${i+1} · ${esc(title)}</b><small>${jourQ(d)} · début du cours ${c} · matière du cours ${m}${z?` · ${z.n} questions`:""}</small></div>
      ${now?`<span class="pill">Aujourd'hui</span>`:nx?`<span class="pill line">Prochain</span>`:""}
-     ${z?`<button class="btn${now||nx?" pink":""}" data-go="${k}">Lancer</button>`:`<span class="note">Questions à venir</span>`}</div>`};
+     <button class="btn line" data-ed="${k}">${z?"Voir et modifier":"Écrire les questions"}</button>
+     ${z?`<button class="btn${now||nx?" pink":""}" data-go="${k}">Lancer</button>`:""}</div>`};
   const extra=QZ.filter(z=>!SESSION.some(x=>x[0]===z.id));
   app.innerHTML=`<div class="wrap"><div class="top"><span class="tag">Geoquizz · Portail du prof</span><a href="/host" class="lnk">Quiz en direct</a></div>
    <h1>Les quiz notés · GEO1118 hiver 2027</h1>
@@ -113,7 +121,61 @@ function setup(msg){
      <p class="note">Codes permanents permis (facultatif). Colle ceux de ta liste de classe, un par ligne : le serveur refuse les autres, ce qui attrape les fautes de frappe. Laisse vide pour accepter tout code permanent. La liste reste dans ton navigateur.</p>
      <textarea class="inp" id="allow" placeholder="ABCD12345678&#10;EFGH23456789&#10;...">${esc(allow)}</textarea></details></div>`;
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>launch(b.dataset.go,b));
+  app.querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>edit(b.dataset.ed));
 }
+// Éditeur des questions d'un quiz noté. Enregistré sur le serveur (privé), jamais dans le dépôt public.
+let ED=null;
+async function edit(k){
+  const r=await post("/api/bank/get",{pin:PIN,quiz:k});if(!r.ok)return setup("Impossible d'ouvrir les questions.");
+  const d=await r.json(),S=SESSION.find(x=>x[0]===k),i=SESSION.indexOf(S);
+  ED={k,orig:d.orig,edited:d.edited,title:d.title||(S?`Quiz ${i+1} · ${S[4]}`:k),qs:d.questions.length?d.questions:[blankQ()],dirty:false};
+  drawEd();scrollTo(0,0);
+}
+const blankQ=()=>({type:"qcm",kind:"Question",q:"",choices:["","","",""],ans:0,why:"",dur:50});
+function readEd(){
+  ED.title=$("#edt").value;
+  app.querySelectorAll(".qe").forEach((el,i)=>{const q=ED.qs[i];q.q=el.querySelector(".eq").value;q.why=el.querySelector(".ew").value;q.dur=+el.querySelector(".ed").value||50;
+    if(q.type==="qcm"){q.choices=[...el.querySelectorAll(".ec")].map(x=>x.value);const c=el.querySelector("input[type=radio]:checked");q.ans=c?+c.value:0}});
+}
+function drawEd(msg){
+  const tot=ED.qs.reduce((a,q)=>a+(+q.dur||0),0);
+  app.innerHTML=`<div class="wrap"><div class="top"><span class="tag">Geoquizz · Modifier un quiz noté</span><button class="lnk" id="back">Retour au portail</button></div>
+   <input class="inp edtitle" id="edt" value="${esc(ED.title)}" aria-label="Titre du quiz">
+   <p class="note">${ED.qs.length} questions · environ ${Math.round(tot/60)} min si chaque élève prend le temps prévu. La bonne réponse est celle cochée. L'ordre des questions et des choix est mélangé pour chaque élève.${ED.edited?" Version modifiée par toi.":""}</p>
+   <p class="err" id="edmsg">${msg||""}</p>
+   ${ED.qs.map((q,i)=>`<div class="panel qe"><div class="qeh"><b>Question ${i+1}</b><span class="acts"><button class="lnk" data-up="${i}"${i?"":" disabled"}>Monter</button><button class="lnk" data-dn="${i}"${i<ED.qs.length-1?"":" disabled"}>Descendre</button><button class="lnk" data-rm="${i}">Supprimer</button></span></div>
+     <textarea class="inp eq" rows="2" placeholder="La question">${esc(q.q)}</textarea>
+     ${q.type==="qcm"?`<div class="ecs">${q.choices.map((c,j)=>`<label class="ecl"><input type="radio" name="a${i}" value="${j}"${j===q.ans?" checked":""} title="Bonne réponse"><input class="inp ec" value="${esc(c)}" placeholder="Choix ${j+1}"></label>`).join("")}</div>
+       <span class="acts"><button class="lnk" data-addc="${i}"${q.choices.length<6?"":" disabled"}>Ajouter un choix</button>${q.choices.length>2?`<button class="lnk" data-rmc="${i}">Retirer le dernier choix</button>`:""}</span>`
+       :`<p class="note">Question avec carte ou image : seuls le texte, l'explication et le temps se modifient ici.</p>`}
+     <textarea class="inp ew" rows="2" placeholder="Explication (montrée dans le corrigé)">${esc(q.why||"")}</textarea>
+     <label class="note">Temps prévu <input class="inp ed num" type="number" min="10" max="300" value="${+q.dur||50}"> secondes</label></div>`).join("")}
+   <div class="acts"><button class="btn line" id="addq">Ajouter une question</button><button class="btn pink" id="save">Enregistrer</button>
+    ${ED.edited&&ED.orig?`<button class="lnk" id="reset">Revenir à la version d'origine</button>`:""}</div></div>`;
+  const act=(sel,f)=>app.querySelectorAll(sel).forEach(b=>b.onclick=()=>{readEd();f(+Object.values(b.dataset)[0]);ED.dirty=true;drawEd()});
+  act("[data-up]",i=>ED.qs.splice(i-1,0,ED.qs.splice(i,1)[0]));act("[data-dn]",i=>ED.qs.splice(i+1,0,ED.qs.splice(i,1)[0]));
+  act("[data-rm]",i=>{ED.qs.splice(i,1);if(!ED.qs.length)ED.qs.push(blankQ())});
+  act("[data-addc]",i=>ED.qs[i].choices.push(""));act("[data-rmc]",i=>{const q=ED.qs[i];q.choices.pop();if(q.ans>=q.choices.length)q.ans=0});
+  $("#addq").onclick=()=>{readEd();ED.qs.push(blankQ());ED.dirty=true;drawEd();app.querySelectorAll(".qe .eq")[ED.qs.length-1].focus()};
+  app.querySelectorAll("textarea,input").forEach(x=>x.oninput=()=>{ED.dirty=true});
+  $("#back").onclick=async()=>{readEd();if(ED.dirty&&!confirmLeave())return;ED=null;await refreshQZ();setup()};
+  $("#save").onclick=saveEd;
+  if($("#reset"))$("#reset").onclick=async()=>{const r=await post("/api/bank/reset",{pin:PIN,quiz:ED.k});if(!r.ok)return drawEd("Impossible de revenir à l'origine.");edit(ED.k)};
+}
+function confirmLeave(){const m=$("#edmsg");if(m.dataset.warn){return true}m.dataset.warn=1;m.textContent="Tu as des changements non enregistrés. Clique « Enregistrer », ou encore « Retour au portail » pour les abandonner.";return false}
+async function saveEd(){
+  readEd();
+  for(const [i,q] of ED.qs.entries()){
+    if(!q.q.trim())return drawEd(`La question ${i+1} est vide.`);
+    if(q.type==="qcm"){const c=q.choices.map(x=>x.trim());if(c.filter(Boolean).length<2)return drawEd(`La question ${i+1} a besoin d'au moins deux choix.`);if(!c[q.ans])return drawEd(`À la question ${i+1}, la bonne réponse cochée est vide.`);
+      const keep=c.map((x,j)=>[x,j]).filter(x=>x[0]);q.ans=keep.findIndex(x=>x[1]===q.ans);q.choices=keep.map(x=>x[0]);}
+  }
+  const b=$("#save");b.disabled=true;b.textContent="Enregistrement…";
+  const r=await post("/api/bank/save",{pin:PIN,quiz:ED.k,title:ED.title,questions:ED.qs});
+  if(!r.ok)return drawEd(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'enregistrer. Réessaie.");
+  ED.dirty=false;ED.edited=true;drawEd("");const m=$("#edmsg");m.className="ok";m.textContent="Enregistré. La prochaine fois que tu lances ce quiz, ce sont ces questions qui sortent.";
+}
+async function refreshQZ(){const r=await post("/api/eval/quizzes",{pin:PIN});if(r.ok)QZ=await r.json()}
 async function launch(quiz,btn){
   const z=QZ.find(x=>x.id===quiz),m=+$("#mins").value||10,codes=[...new Set($("#allow").value.toUpperCase().split(/[\s,;]+/).map(x=>x.replace(/-/g,"")).filter(x=>/^[A-Z0-9]{6,14}$/.test(x)))];
   try{localStorage.setItem("evalAllow",codes.join("\n"));localStorage.setItem("evalMins",String(m))}catch(e){}
