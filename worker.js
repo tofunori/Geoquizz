@@ -156,6 +156,20 @@ const Q9 = [
   { type: "clic", kind: "Clic sur la carte", q: "Où est la Grande Barrière de corail, le plus grand récif du monde ?", lat: -18.3, lon: 147.7, proj: { type: "geoAzimuthalEqualArea", rotate: [-135, 25], region: [110, -44, 160, -8], name: "Projection azimutale équivalente de Lambert" }, tol: 400, max: 1600, dur: 40, why: "Le récif longe la côte du Queensland, au nord-est de l'Australie, sur environ 2 300 km. Il subit des épisodes de blanchissement liés au réchauffement de l'eau." },
   { type: "qcm", kind: "Climat", q: "En montagne, de combien la température baisse-t-elle en moyenne quand on monte de 1 000 m ?", choices: ["Environ 6,5 °C", "Environ 1 °C", "Environ 15 °C", "Elle ne change pas"], ans: 0, dur: 30, why: "Le gradient thermique moyen de l'atmosphère est d'environ 6,5 °C par 1 000 m. C'est pourquoi l'étagement de la végétation en montagne rappelle le passage des biomes vers les pôles." }
 ];
+const Q10 = [
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "036", choices: ["Australie", "Nouvelle-Zélande", "Indonésie", "Papouasie-Nouvelle-Guinée"], ans: 0, dur: 25, why: "C'est le seul pays qui occupe tout un continent, environ 7,7 millions de km². La Tasmanie est l'île au sud." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "152", choices: ["Chili", "Argentine", "Pérou", "Équateur"], ans: 0, dur: 25, why: "Environ 4 300 km du nord au sud, mais en moyenne moins de 200 km de large. Il longe les Andes, côté Pacifique." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "392", choices: ["Japon", "Philippines", "Corée du Sud", "Taïwan"], ans: 0, dur: 25, why: "Un archipel de plus de 14 000 îles. Les quatre grandes : Hokkaidō, Honshū, Kyūshū et Shikoku." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "352", choices: ["Islande", "Irlande", "Groenland", "Sri Lanka"], ans: 0, dur: 25, why: "L'île est posée sur la dorsale médio-atlantique. Elle s'élargit d'environ 2 cm par année." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "704", choices: ["Vietnam", "Laos", "Thaïlande", "Malaisie"], ans: 0, dur: 25, why: "Une forme de S d'environ 1 650 km du nord au sud. Au plus étroit, à peine 50 km séparent la mer de la frontière du Laos." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "450", choices: ["Madagascar", "Sri Lanka", "Cuba", "Taïwan"], ans: 0, dur: 25, why: "Quatrième plus grande île du monde, environ 587 000 km². Le canal du Mozambique la sépare de l'Afrique." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "496", choices: ["Mongolie", "Kazakhstan", "Chine", "Iran"], ans: 0, dur: 25, why: "Sans accès à la mer, entre la Russie et la Chine. Environ 2 habitants par km² : le pays le moins densément peuplé du monde." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "484", choices: ["Mexique", "Guatemala", "Colombie", "Pérou"], ans: 0, dur: 25, why: "La longue péninsule de Basse-Californie à l'ouest, celle du Yucatán à l'est." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "818", choices: ["Égypte", "Libye", "Soudan", "Arabie saoudite"], ans: 0, dur: 25, why: "Des frontières tracées à la règle, sauf la côte. Le triangle à l'est, c'est la péninsule du Sinaï." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "300", choices: ["Grèce", "Croatie", "Turquie", "Albanie"], ans: 0, dur: 25, why: "Environ 6 000 îles et îlots. La grande île au sud, c'est la Crète; la main à trois doigts, le Péloponnèse." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "356", choices: ["Inde", "Pakistan", "Thaïlande", "Iran"], ans: 0, dur: 25, why: "Un grand triangle pointé vers le sud, entre la mer d'Arabie et le golfe du Bengale." },
+  { type: "qcm", kind: "Silhouette", q: "Quel pays a cette forme ?", shape: "554", reach: 3, choices: ["Nouvelle-Zélande", "Japon", "Royaume-Uni", "Philippines"], ans: 0, dur: 25, why: "Deux grandes îles, l'île du Nord et l'île du Sud, à environ 2 000 km à l'est de l'Australie." }
+];
 const QUIZZES = {
   bases: { title: "Les bases de la carte", desc: "Lieux, coordonnées, échelle, climatogrammes", questions: Q1 },
   projections: { title: "Projections", desc: "Reconnaître une projection et lire ses déformations", questions: Q2 },
@@ -165,7 +179,8 @@ const QUIZZES = {
   graph: { title: "Graphiques mystères", desc: "Climatogrammes, pyramides des âges et graphiques ratés", questions: Q6 },
   gps: { title: "GPS et coordonnées", desc: "Satellites, précision, formats de coordonnées", questions: Q7 },
   noel: { title: "Spécial Noël", desc: "Père Noël, solstice et traditions, pour le party des Fêtes", questions: Q8 },
-  enviro: { title: "Sciences de l'environnement", desc: "Biomes, biodiversité, climat et télédétection", questions: Q9 }
+  enviro: { title: "Sciences de l'environnement", desc: "Biomes, biodiversité, climat et télédétection", questions: Q9 },
+  formes: { title: "Formes de pays", desc: "Reconnaître un pays à sa silhouette", questions: Q10 }
 };
 // Quiz notés en classe : evalq.js (privé, hors du dépôt public) + un quiz d'essai fait de questions publiques.
 const EVALZ = { essai: { title: "Quiz d'essai (non noté)", desc: "Pour tester le mode évaluation avec la classe", questions: [Q1[0], Q2[1], Q3[2], Q4[3], Q1[3], Q7[1], Q9[2], Q9[5]] }, ...EVALQ };
@@ -362,7 +377,7 @@ export class Room extends DurableObject {
     } else if (op === "submit" && open) { s.done = true; s.at = now; }
     const r = { tok: s.tok, phase: E.phase, done: s.done, title: Z.title, n: QS.length, ends: E.ends, now, nans: Object.keys(s.ans).length };
     if (open && (op === "join" || b.full)) {
-      r.qs = s.order.map((i) => { const q = QS[i], o = { type: q.type, kind: q.kind, q: q.q, proj: q.proj, grat: q.grat, tissot: q.tissot, fig: q.fig, thema: q.thema, topo: q.topo, sat: q.sat, chart: q.chart, point: q.point, unit: q.unit, prefix: q.prefix, opts: s.opts[i] || null };
+      r.qs = s.order.map((i) => { const q = QS[i], o = { type: q.type, kind: q.kind, q: q.q, proj: q.proj, grat: q.grat, tissot: q.tissot, fig: q.fig, thema: q.thema, topo: q.topo, sat: q.sat, chart: q.chart, point: q.point, shape: q.shape, reach: q.reach, minA: q.minA, unit: q.unit, prefix: q.prefix, opts: s.opts[i] || null };
         if (q.thema) o.data = SA; if (q.ville) o.clim = { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p }; return o; });
       r.ans = s.order.map((i) => (s.ans[i] ? s.ans[i].v : null));
     }
@@ -373,7 +388,7 @@ export class Room extends DurableObject {
   QS() { return QUIZZES[this.S.quiz || "bases"].questions; }
   pubQ() {
     const q = this.QS()[this.S.qi]; if (!q) return null;
-    const o = { type: q.type, kind: q.kind, q: q.q, proj: q.proj, grat: q.grat, tissot: q.tissot, fig: q.fig, thema: q.thema, topo: q.topo, sat: q.sat, chart: q.chart, point: q.point, unit: q.unit, prefix: q.prefix, dur: q.dur, opts: this.S.opts };
+    const o = { type: q.type, kind: q.kind, q: q.q, proj: q.proj, grat: q.grat, tissot: q.tissot, fig: q.fig, thema: q.thema, topo: q.topo, sat: q.sat, chart: q.chart, point: q.point, shape: q.shape, reach: q.reach, minA: q.minA, unit: q.unit, prefix: q.prefix, dur: q.dur, opts: this.S.opts };
     if (q.thema) o.data = SA;
     if (q.ville) o.clim = { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p };
     return o;

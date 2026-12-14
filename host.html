@@ -89,7 +89,7 @@ function question(rev){
   let mid="";
   if(q.type==="num") mid=rev?`<div class="bignum num">${esc(solText(q,sol))}<small>${ans.filter(p=>p.last.p===1).length} bonne(s) réponse(s) sur ${ST.players.length}</small></div>`
      :`<div class="bignum num" style="color:var(--line)">${q.prefix?esc(q.prefix)+" ":""}?${q.unit?" "+esc(q.unit):""}<small>Tape ta réponse sur ton téléphone.</small></div>`;
-  else mid=`<div class="fig">${figure(q)}</div>${side}`;
+  else mid=`<div class="fig">${figure(rev&&q.shape?{...q,ctx:1}:q)}</div>${side}`;
   let near="",fast="";
   if(rev){const f=ans.filter(p=>p.last.p===1).sort((a,b)=>a.last.sec-b.last.sec)[0];if(f)fast=` Réponse parfaite la plus rapide : ${esc(f.name)}, en ${fr(f.last.sec,1)} s.`;}
   if(rev&&q.type==="clic"){const b=ans.filter(p=>p.last.d!=null).sort((a,b)=>a.last.d-b.last.d)[0];near=b?`Le plus près : ${esc(b.name)}, à ${dkm(b.last.d)}. `:"";}

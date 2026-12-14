@@ -199,7 +199,25 @@ function chartSvg(q){
   }
   return h+`<text class="chs" x="${MW-24}" y="${c.t==="pyr"?MH-18:MH-22}" text-anchor="end">${c.t==="pyr"?"":"Source : "+esc(c.src)}</text></svg>`;
 }
-function figure(q){return q.clim?climSvg(q.clim):q.fig==="pal"?palSvg():q.chart?chartSvg(q):q.topo?topoSvg(q):q.sat?satSvg(q):q.proj?mapSvg(q):""}
+// Silhouette d'un pays (quiz des formes). Projection azimutale équivalente centrée sur le pays : la forme est juste.
+// Avec q.ctx (réponse dévoilée sur l'écran du prof) : le même pays en couleur, entouré de ses voisins.
+function shapeSvg(q){
+  const f=GEO&&GEO.c&&GEO.c.find(c=>c.id===q.shape);
+  if(!f)return `<svg class="map" id="map" viewBox="0 0 ${MW} ${MH}"><rect width="${MW}" height="${MH}" fill="#fff"/><text class="lgt" x="${MW/2}" y="${MH/2}" text-anchor="middle">Carte indisponible</text><g id="marks"></g></svg>`;
+  const P=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates,poly=c=>({type:"Polygon",coordinates:c});
+  const A=P.map(c=>d3.geoArea(poly(c))),im=A.indexOf(Math.max(...A)),c0=d3.geoCentroid(poly(P[im])),deg=180/Math.PI;
+  const rad=d3.max(P[im][0],p=>d3.geoDistance(p,c0))*deg;
+  const keep=P.filter((c,i)=>i===im||(A[i]>A[im]*(q.minA||0.0005)&&d3.geoDistance(d3.geoCentroid(poly(c)),c0)*deg<rad+(q.reach||8)));
+  const g={type:"Feature",geometry:{type:"MultiPolygon",coordinates:keep}},c=d3.geoCentroid(g);
+  const pr=d3.geoAzimuthalEqualArea().rotate([-c[0],-c[1]]);
+  if(q.ctx){pr.fitExtent([[MW*0.3,MH*0.22],[MW*0.7,MH*0.78]],g).clipExtent([[0,0],[MW,MH]]);}
+  else pr.fitExtent([[MW*0.12,40],[MW*0.88,MH-40]],g);
+  const path=d3.geoPath(pr);CUR=pr;
+  const body=q.ctx?`<rect width="${MW}" height="${MH}" fill="url(#seag)"/><path class="land" d="${path(GEO.land)||""}"/><path class="cb" d="${path(GEO.borders)||""}"/><path d="${path(g)||""}" fill="var(--accent)" stroke="var(--accent)" stroke-width="1"/>`
+    :`<rect width="${MW}" height="${MH}" fill="#fff"/><path d="${path(g)||""}" fill="var(--ink)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+  return `<svg class="map" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Silhouette d'un pays"><defs><radialGradient id="seag" cx="50%" cy="45%" r="75%"><stop offset="0" class="sea0"/><stop offset="1" class="sea1"/></radialGradient></defs>${body}<g id="marks"></g><text class="projname" x="${MW-14}" y="${MH-16}" text-anchor="end">${q.ctx?"Le pays et ses voisins":"Projection azimutale équivalente centrée sur le pays"}</text></svg>`;
+}
+function figure(q){return q.shape?shapeSvg(q):q.clim?climSvg(q.clim):q.fig==="pal"?palSvg():q.chart?chartSvg(q):q.topo?topoSvg(q):q.sat?satSvg(q):q.proj?mapSvg(q):""}
 function solText(q,sol){return q.type==="num"?(q.prefix?q.prefix+" ":"")+Number(sol.ans).toLocaleString("fr-CA")+(q.unit?" "+q.unit:""):sol.label}
 
 // Lignes de niveau décoratives : champ lisse, tracé par carrés mobiles.
