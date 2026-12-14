@@ -277,3 +277,9 @@ const SESSIONQ=[
 const MOISQ=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const jourQ=d=>{const [y,m,j]=d.split("-").map(Number);return `mardi ${j} ${MOISQ[m-1]}`};
 const todayQ=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
+// Barre de menu commune aux pages du prof (Thierry, 2026-12-14 : « une barre de menu en haut avec un home »).
+const HOUSE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill="currentColor"/></svg>';
+function navBar(cur){
+  const L=[["/host",HOUSE+"Accueil"],["/evaluation","Quiz notés"],["/corrige","Corrigé"],["/e","Page des étudiants"]];
+  return `<nav class="nav"><a class="nb" href="/host">Geo<span>quizz</span></a><div class="nl">${L.map(([h,t])=>`<a href="${h}"${h===cur?' class="on"':""}${h==="/e"?' target="_blank"':""}>${t}</a>`).join("")}</div><a href="#" class="nout" onclick="credOut();return false">Se déconnecter</a></nav>`;
+}

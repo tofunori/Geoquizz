@@ -97,7 +97,7 @@ function setup(msg){
      <button class="btn line" data-ed="${k}">${z?"Voir et modifier":"Écrire les questions"}</button>
      ${z?`<button class="btn${now||nx?" pink":""}" data-go="${k}">Lancer</button>`:""}</div>`};
   const extra=QZ.filter(z=>!SESSION.some(x=>x[0]===z.id));
-  app.innerHTML=`<div class="wrap"><div class="top"><span class="tag">Geoquizz · Portail du prof</span><a href="/host" class="lnk">Quiz en direct</a></div>
+  app.innerHTML=`${navBar("/evaluation")}<div class="wrap"><div class="top"><span class="tag">Geoquizz · Portail du prof</span></div>
    <h1>Les quiz notés · GEO1118 hiver 2027</h1>
    <p class="note">En arrivant au cours, clique sur « Lancer » à côté du quiz du jour. Les étudiants ouvrent la page étudiant et entrent leur nom et leur code permanent. Tu cliques ensuite sur « Commencer ».</p>
    <p class="err">${msg||""}</p>
@@ -126,7 +126,7 @@ function readEd(){
 }
 function drawEd(msg){
   const tot=ED.qs.reduce((a,q)=>a+(+q.dur||0),0);
-  app.innerHTML=`<div class="wrap"><div class="top"><span class="tag">Geoquizz · Modifier un quiz noté</span><button class="lnk" id="back">Retour au portail</button></div>
+  app.innerHTML=`${navBar("/evaluation")}<div class="wrap"><div class="top"><span class="tag">Geoquizz · Modifier un quiz noté</span><button class="lnk" id="back">Retour au portail</button></div>
    <input class="inp edtitle" id="edt" value="${esc(ED.title)}" aria-label="Titre du quiz">
    <p class="note">${ED.qs.length} questions · environ ${Math.round(tot/60)} min si chaque élève prend le temps prévu. La bonne réponse est celle cochée. L'ordre des questions et des choix est mélangé pour chaque élève.${ED.edited?" Version modifiée par toi.":""}</p>
    <p class="err" id="edmsg">${msg||""}</p>
@@ -198,7 +198,7 @@ function draw(){
   if(PROJ)$("#pjmsg").textContent=ST.phase==="lobby"?"Entre ton prénom, ton nom et ton code permanent. Seul, sans documentation ni IA.":ST.phase==="open"?"Quiz en cours. Seul, sans documentation ni IA.":"Quiz terminé. Merci!";
   if(!PROJ&&!$("#lv")){
     let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}
-    app.innerHTML=`<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min <button class="btn line" id="pjgo" style="margin-left:12px">Écran pour la classe</button></span></div>
+    app.innerHTML=`${navBar("/evaluation")}<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min <button class="btn line" id="pjgo" style="margin-left:12px">Écran pour la classe</button></span></div>
      <div class="live"><div class="panel"><p>Sur ton téléphone ou ton portable, ouvre</p><div class="url">${esc(url)}</div><p>ou scanne ce code QR. Aucun code à taper.</p>${qr?`<div class="qr">${qr}</div>`:""}<p class="note">Quiz <span class="big" style="font-size:inherit;letter-spacing:.1em">${ST.code}</span></p></div>
       <div class="panel"><div class="clock" id="clk"></div><div class="stats" id="stats"></div><div class="acts" id="acts"></div><div id="res"></div></div></div>
      <div class="panel"><h2>Étudiants</h2><div class="grid" id="grid"></div></div></div>`;

@@ -158,3 +158,12 @@ button.chip:hover{border-color:var(--bad);text-decoration:line-through}
 .bonus{font-family:var(--mono);font-size:.95rem}
 .lnk{text-decoration:underline;font:inherit;color:inherit}
 .btn.line{background:none;color:var(--ink);border:2px solid var(--line)}
+.nav{position:relative;z-index:2;display:flex;align-items:center;gap:20px;padding:12px 32px;border-bottom:1px solid var(--line);background:#fff;font-weight:600}
+.nav .nb{font-family:var(--display);font-weight:800;font-size:1.35rem;color:var(--ink);text-decoration:none}.nav .nb span{color:var(--accent)}
+.nav .nl{display:flex;gap:4px;flex:1;overflow-x:auto}
+.nav .nl a{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:6px;white-space:nowrap;font-size:.98rem}
+.nav .nl a.on{background:var(--wash);color:var(--accent)}
+@media (hover:hover){.nav .nl a:hover{color:var(--accent)}}
+.nav .nout{color:var(--muted);font-size:.9rem;white-space:nowrap}
+@media (max-width:700px){.nav{flex-wrap:wrap;gap:6px 12px;padding:10px 16px}.nav .nl{order:3;flex-basis:100%}.nav .nb{flex:1}}
+@media print{.nav{display:none}}

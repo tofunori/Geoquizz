@@ -63,7 +63,7 @@ function gate(msg){
   paint(false);
   const t=todayQ(),S=SESSIONQ,ix=S.findIndex(x=>x[1]>=t),cur=ix<0?null:S[ix],now=cur&&cur[1]===t,after=ix<0?null:S[ix+1];
   const z=cur&&EQ.find(q=>q.id===cur[0]),za=after&&EQ.find(q=>q.id===after[0]);
-  app.innerHTML=`<div class="dash"><div class="dtop"><div class="brand">Geo<span>quizz</span></div><span class="mono">GEO1118 · Portail du prof</span><a href="#" class="lk" id="out">Se déconnecter</a></div>
+  app.innerHTML=`<div class="dash">${navBar("/host")}
    <div class="dwrap"><div class="dside">
      ${cur?`<div class="today"><span class="mono">${now?"Aujourd'hui":"Prochain quiz noté"} · ${jourQ(cur[1])} · cours ${cur[2]}</span>
        <h2>Quiz ${ix+1} · ${esc(cur[4])}</h2><p>Quiz noté, individuel, sur la matière du cours ${cur[3]}. ${z?z.n+" questions.":"Questions pas encore écrites."}</p>
@@ -76,7 +76,6 @@ function gate(msg){
      <p class="err">${msg||""}</p>
      <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span class="badge">${q.n} questions</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
    </div></div></div>`;
-  $("#out").onclick=e=>{e.preventDefault();credOut()};
   app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>create(b.dataset.q,b));
 }
 async function create(id,btn){

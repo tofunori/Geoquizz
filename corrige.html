@@ -85,7 +85,7 @@ async function render(){
   if(z.assets&&z.assets.length){app.innerHTML=`<div class="gate"><div class="card"><span class="tag">Geoquizz</span><h1>${esc(z.title)}</h1><p class="err" style="color:var(--muted)">Préparation des cartes…</p></div></div>`;
     try{await prepare(z,pin,(i,n)=>{const e=app.querySelector(".err");if(e)e.textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}catch(e){}}
   await Promise.all(z.questions.map(q=>need(q)));
-  app.innerHTML=`<div class="ck"><header><div><span class="tag">Geoquizz · corrigé du prof</span><h1>Questions et réponses</h1></div><a class="back" href="/host">Écran du prof</a></header>
+  app.innerHTML=`${navBar("/corrige")}<div class="ck"><header><div><span class="tag">Geoquizz · corrigé du prof</span><h1>Questions et réponses</h1></div></header>
   <nav class="tabs">${DATA.map(x=>`<button data-id="${x.id}" aria-pressed="${x.id===TAB}">${esc(x.title)}</button>`).join("")}</nav>
   <div class="qzh"><h2>${esc(z.title)}</h2><button class="prt" onclick="print()">Imprimer ce quiz</button></div>
   <p class="qzd">${esc(z.desc)}, ${z.questions.length} questions. Les choix de réponse sont mélangés pendant la partie.</p>
