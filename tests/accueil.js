@@ -8,7 +8,7 @@ const h=await mk({width:1600,height:900});await h.goto(B+'/host');await h.waitFo
 await h.fill('#user','prof');await h.fill('#pin','test');await h.click('#f button');await h.waitForSelector('.code');const code=(await h.textContent('.code')).trim();
 const p=await mk({width:390,height:800});await p.goto(B+'/?c='+code);await p.fill('#name','Test');await p.click('#f button');await p.waitForSelector('.pulse');
 await h.waitForTimeout(500);await h.click('#go');await h.waitForSelector('#tm');await p.waitForSelector('#quit');await h.screenshot({path:'tests/captures/home-q.png'});await p.screenshot({path:'tests/captures/quit-q.png'});
-await h.click('#home');await h.waitForSelector('#pin');console.log('host back to gate ok, hidden',await h.isHidden('#home'));
-await h.reload();await h.waitForSelector('#pin');console.log('reload stays on gate');
+await h.click('#home');await h.waitForSelector('#f');console.log('host back to gate ok, hidden',await h.isHidden('#home'));
+await h.reload();await h.waitForSelector('#f');console.log('reload stays on gate');
 await p.click('#quit');await p.waitForSelector('#code');console.log('player back to join ok');
 console.log('errs',errs);await b.close();})().catch(e=>{console.error(e);process.exit(1)});

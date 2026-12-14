@@ -34,6 +34,16 @@ textarea.inp{font-family:var(--mono);font-size:1rem;min-height:110px;resize:vert
 .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .note{font-size:.92rem;color:var(--muted)}
 .ok{color:var(--good);font-weight:600}
+.pj{min-height:100vh;box-sizing:border-box;padding:28px 48px;display:flex;flex-direction:column;gap:20px;background:#fff}
+.pj .top{display:flex;justify-content:space-between;align-items:center;gap:20px}.pjt{font-family:var(--display);font-weight:700;font-size:1.4rem}
+.pjmain{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.pjl p{font-size:1.6rem;color:var(--muted);margin:0 0 8px}.pjurl{font-family:var(--mono);font-weight:600;font-size:clamp(2rem,3.6vw,3.4rem);margin-bottom:22px;word-break:break-all}
+.pjqr svg{width:min(32vh,320px);height:min(32vh,320px)}
+.pjclock{font-family:var(--mono);font-weight:600;font-size:clamp(5rem,13vw,11rem);line-height:1}
+.pjmsg{font-size:1.7rem;margin:14px 0 22px;max-width:22em}
+.pjstats{font-size:1.4rem;gap:48px}.pjstats b{font-size:3.4rem}
+.pjacts{justify-content:flex-end}
+@media (max-width:860px){.pjmain{grid-template-columns:1fr}}
 .qrow{display:flex;align-items:center;gap:16px;padding:12px 4px;border-top:1px solid var(--line)}
 .qrow:first-child{border-top:0}
 .qrow.hot{background:var(--wash);border-radius:4px;padding:12px}
@@ -122,11 +132,24 @@ async function tickState(){
 const byName=(a,b)=>(a.last+" "+a.first).localeCompare(b.last+" "+b.first,"fr",{sensitivity:"base"})||a.sid.localeCompare(b.sid);
 const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 function clock(){const el=$("#clk");if(!el||!ST)return;el.textContent=ST.phase==="open"?mmss(ST.ends-(Date.now()+off)):ST.phase==="lobby"?mmss(ST.mins*60000):"Terminé";raf=requestAnimationFrame(clock)}
+let PROJ=false;
+function proj(on){PROJ=on;app.innerHTML="";try{on?document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen():document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(ST)draw()}
+addEventListener("keydown",e=>{if(e.key==="Escape"&&PROJ)proj(false)});
 function draw(){
   const done=ST.list.filter(s=>s.done).length,url=location.host+"/e",full=location.origin+"/e?c="+ST.code;
-  if(!$("#lv")){
+  if(PROJ&&!$("#pj")){
+    // Écran pour la classe (projecteur) : adresse, QR, minuterie, compteurs. Aucun nom ni code permanent.
+    let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:8,margin:0,scalable:true})}catch(e){}
+    app.innerHTML=`<div class="pj" id="pj"><div class="top"><span class="tag">GEO1118 · Quiz noté</span><span class="pjt">${esc(ST.title)}</span><button class="lnk" id="pjx">Quitter l'écran classe</button></div>
+     <div class="pjmain"><div class="pjl"><p>Sur ton téléphone ou ton portable, ouvre</p><div class="pjurl">${esc(url)}</div><p>ou scanne ce code</p>${qr?`<div class="pjqr">${qr}</div>`:""}</div>
+      <div class="pjr"><div class="pjclock" id="clk"></div><p class="pjmsg" id="pjmsg"></p><div class="stats pjstats" id="stats"></div></div></div>
+     <div class="acts pjacts" id="acts"></div><div id="res" hidden></div></div>`;
+    $("#pjx").onclick=()=>proj(false);cancelAnimationFrame(raf);clock();
+  }
+  if(PROJ)$("#pjmsg").textContent=ST.phase==="lobby"?"Entre ton prénom, ton nom et ton code permanent. Seul, sans documentation ni IA.":ST.phase==="open"?"Quiz en cours. Seul, sans documentation ni IA.":"Quiz terminé. Merci!";
+  if(!PROJ&&!$("#lv")){
     let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}
-    app.innerHTML=`<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min</span></div>
+    app.innerHTML=`<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min <button class="btn line" id="pjgo" style="margin-left:12px">Écran pour la classe</button></span></div>
      <div class="live"><div class="panel"><p>Sur ton téléphone ou ton portable, ouvre</p><div class="url">${esc(url)}</div><p>ou scanne ce code QR. Aucun code à taper.</p>${qr?`<div class="qr">${qr}</div>`:""}<p class="note">Quiz <span class="big" style="font-size:inherit;letter-spacing:.1em">${ST.code}</span></p></div>
       <div class="panel"><div class="clock" id="clk"></div><div class="stats" id="stats"></div><div class="acts" id="acts"></div><div id="res"></div></div></div>
      <div class="panel"><h2>Étudiants</h2><div class="grid" id="grid"></div></div></div>`;
@@ -138,7 +161,8 @@ function draw(){
    :`<button class="btn pink" data-o="dl">Télécharger les résultats</button><button class="btn line" data-o="wipe">Effacer du serveur</button>`;
   if($("#acts").dataset.p!==ST.phase){$("#acts").dataset.p=ST.phase;$("#acts").innerHTML=A;
     $("#res").innerHTML=ST.phase==="closed"?`<p class="note">Télécharge les résultats, puis efface le quiz du serveur. Sinon, il s'efface tout seul 24 h après l'ouverture.</p>`:ST.phase==="lobby"?`<p class="note">Attends que tout le monde soit entré, puis clique sur Commencer. La minuterie part pour tous en même temps.</p>`:"";}
-  const g=$("#grid"),cells=ST.list.slice().sort(byName).map(s=>`<div class="st${s.done?" done":""}"><b>${esc(s.sid)}</b><span>${esc(s.first)} ${esc(s.last)}</span><span>${s.done?"Remis":ST.phase==="lobby"?"Prêt":s.nans+" / "+ST.n}</span>${ST.phase!=="closed"&&!s.done?`<button data-u="${esc(s.sid)}">Débloquer</button>`:""}</div>`)
+  if($("#pjgo"))$("#pjgo").onclick=()=>proj(true);
+  const g=$("#grid");if(!g)return;const cells=ST.list.slice().sort(byName).map(s=>`<div class="st${s.done?" done":""}"><b>${esc(s.sid)}</b><span>${esc(s.first)} ${esc(s.last)}</span><span>${s.done?"Remis":ST.phase==="lobby"?"Prêt":s.nans+" / "+ST.n}</span>${ST.phase!=="closed"&&!s.done?`<button data-u="${esc(s.sid)}">Débloquer</button>`:""}</div>`)
    .concat((ST.missing||[]).map(c=>`<div class="st miss"><b>${esc(c)}</b><span>Pas entré</span></div>`)).join("");
   if(g.dataset.h!==cells){g.dataset.h=cells;g.innerHTML=cells||`<p class="note">Personne pour l'instant.</p>`}
 }
