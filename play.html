@@ -18,6 +18,10 @@ const paint=on=>{bg.hidden=!on;if(on)contours(bg,5.1)};
 const LET=["A","B","C","D"];
 const ord=n=>n===1?"1er":n+"e";
 const me=()=>ST&&ST.players.find(p=>p.pid===pid);
+// Garde l'écran du téléphone allumé pendant la partie (API Wake Lock; sans effet si le navigateur ne la connaît pas).
+let lock=null;
+async function awake(){try{if(sess&&sess.pid&&navigator.wakeLock&&!lock&&document.visibilityState==="visible"){lock=await navigator.wakeLock.request("screen");lock.addEventListener("release",()=>{lock=null})}}catch(e){lock=null}}
+document.addEventListener("visibilitychange",awake);document.addEventListener("click",awake);
 
 function join(msg){
   paint(true);key="";
@@ -35,7 +39,7 @@ function go(){
   if(conn)conn.stop();
   let opened=false;
   conn=connect(()=>({code:sess.code,role:"player"}),m=>{
-    if(m.t==="you"){pid=m.pid;sess.pid=pid;try{localStorage.setItem("quizPlay",JSON.stringify(sess))}catch(e){}}
+    if(m.t==="you"){pid=m.pid;sess.pid=pid;try{localStorage.setItem("quizPlay",JSON.stringify(sess))}catch(e){}awake()}
     else if(m.t==="error"){conn.stop();sess=null;join(esc(m.msg))}
     else if(m.t==="kicked"){conn.stop();sess=null;try{localStorage.removeItem("quizPlay")}catch(e){}join("Ton équipe a été retirée de la partie.")}
     else if(m.t==="state"){off=m.now-Date.now();ST=m;mapReady.then(()=>need(m.q)).then(render)}
@@ -109,7 +113,7 @@ function reveal(){
 }
 const qc=(new URLSearchParams(location.search).get("c")||"").toUpperCase();
 if(sess&&qc&&sess.code!==qc){sess=null;try{localStorage.removeItem("quizPlay")}catch(e){}}
-function leave(){if(conn)conn.stop();sess=null;try{localStorage.removeItem("quizPlay")}catch(e){}history.replaceState(null,"",location.pathname);join()}
+function leave(){if(conn)conn.stop();sess=null;try{lock&&lock.release()}catch(e){}lock=null;try{localStorage.removeItem("quizPlay")}catch(e){}history.replaceState(null,"",location.pathname);join()}
 app.addEventListener("click",e=>{if(e.target.id==="quit"&&confirm("Quitter la partie et revenir à l'accueil ?"))leave()});
 if(sess&&sess.code&&sess.pid)go(); else join();
 </script></body></html>
