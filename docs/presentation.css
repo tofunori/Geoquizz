@@ -75,3 +75,14 @@ footer{padding:24px 0;gap:12px;justify-content:space-between;flex-wrap:wrap}
   .visual{padding:10px;min-height:184px}.visual img,.visual svg{max-height:220px}.ask{padding:19px}.ask h3{margin:10px 0 13px}
   .choices{gap:7px}.choices button{padding:10px 12px;font-size:16px}.end .cta,.end .teach{margin-right:0;font-size:16px}
 }
+
+.intro .mcp-link{margin-top:16px;font-size:16px;font-weight:600}
+.mcp-link a{color:var(--mint)}
+.mcp{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:clamp(24px,5vw,72px)}
+.mcp p+p,.mcp a{display:block;margin-top:16px}
+.mcp a,.mcp figcaption{font-weight:700;color:var(--blue)}
+.mcp a:hover{color:#ab1748}
+.mcp figure{background:var(--paper);border:1px solid var(--rule);border-radius:22px;padding:clamp(20px,3vw,38px)}
+.mcp figcaption{font-size:16px}
+.mcp blockquote{margin:18px 0 0;border-left:4px solid var(--pink);padding-left:18px;font-size:clamp(18px,1.6vw,23px);line-height:1.45}
+@media(max-width:800px){.mcp{grid-template-columns:1fr}.intro .mcp-link{font-size:15px}}

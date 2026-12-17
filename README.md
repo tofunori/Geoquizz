@@ -12,6 +12,8 @@
 
 **11 quiz sont inclus. Tu peux aussi [créer le tien](https://tofunori.github.io/Geoquizz/creer.html) sans compte.** Rédige tes questions à choix multiples, explique les réponses et partage un lien pour que chacun puisse s’exercer à son rythme.
 
+Avec un accès prof, tu peux aussi [créer tes quiz directement dans ChatGPT](#créer-un-quiz-avec-chatgpt-et-mcp) grâce au connecteur MCP de Geoquizz.
+
 | Lire le relief | Interpréter une image satellite |
 |:---|:---|
 | [![Questions sur les courbes de niveau et les pentes](docs/captures/carte-topo.png)](docs/captures/carte-topo.png) | [![Quatre questions sur des images Sentinel-2 en couleurs naturelles et en fausses couleurs](docs/captures/images-satellitaires.png)](docs/captures/images-satellitaires.png) |
@@ -45,7 +47,15 @@ Pour un entraînement, [crée un quiz de pratique](https://tofunori.github.io/Ge
 
 La [démo individuelle](https://tofunori.github.io/Geoquizz/#demo) est ouverte à tous. L’espace prof de GEO1118 est réservé au cours. Pour animer tes propres parties, suis le [guide d’installation](docs/guide.md) et découvre [comment ajouter tes questions](docs/guide.md#ajouter-un-quiz-ou-une-question).
 
-Le [connecteur ChatGPT et les nouveautés en classe](https://github.com/tofunori/Geoquizz/pull/1) sont présentés séparément avec leurs instructions et leurs tests.
+## Créer un quiz avec ChatGPT et MCP
+
+Le connecteur Geoquizz utilise le **Model Context Protocol (MCP)** pour relier ChatGPT à ton espace prof. Une fois le connecteur configuré et ton compte prof connecté, tu peux créer un brouillon privé à partir de tes notes de cours ou adapter l’un des 11 quiz inclus.
+
+> À partir de mon diaporama, crée un brouillon de 10 questions sur les projections cartographiques dans Geoquizz. Explique chaque réponse et montre-moi le corrigé avant de publier.
+
+Relis les questions, demande les modifications souhaitées, puis donne ton accord pour publier le quiz. Tu choisis ensuite quand lancer la partie dans ton espace prof. Les évaluations notées restent séparées.
+
+[Guide de configuration du connecteur](https://github.com/tofunori/Geoquizz/blob/e1807e7740155dc00c1e49c9c4099e4f7689df06/docs/connecteur-chatgpt.md) · [Code du connecteur et tests](https://github.com/tofunori/Geoquizz/pull/1)
 
 ---
 
