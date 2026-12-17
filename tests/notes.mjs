@@ -7,7 +7,7 @@ const post=async (path,b,status=200)=>{
   return r.json();
 };
 const api=(op,...args)=>post("eval/"+op,...args);
-const quiz="testbar",questions=Array.from({length:10},(_,i)=>({
+const quiz="test"+Date.now().toString(36),questions=Array.from({length:10},(_,i)=>({
   type:"qcm",kind:"Test",q:"Question "+i,choices:["A","B","C","D"],ans:0,why:"Simulation",dur:20
 }));
 await post("bank/save",{quiz,pin,questions,title:"Simulation du barème"});
@@ -84,4 +84,4 @@ if(process.env.TEST_CLOCK){
   console.log("À 65 s, copie normale fermée et remise avec +50 % acceptée");
 }
 await api("wipe",timed);
-await post("bank/reset",{pin,quiz});
+await post("bank/reset",{pin,quiz,revision:1},400);

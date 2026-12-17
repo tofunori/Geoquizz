@@ -8,11 +8,19 @@ Préparer un jeu en direct pour GEO1118 depuis la conversation, le relire et le 
 
 ChatGPT lit la pièce jointe dans la conversation. Le connecteur reçoit les champs des questions et les conserve sur le Worker. Aucune clé API OpenAI à installer sur le site. Ne pas joindre de listes d'étudiants. Relire les énoncés, résultats de calcul et coordonnées avant publication.
 
-## Créer une évaluation privée
+## Gérer les quiz notés de GEO1118
 
 > Prépare un nouveau questionnaire privé pour une évaluation individuelle de GEO1118 avec creer_evaluation_privee. Rédige huit questions sur les échelles de carte à partir de mes notes, avec corrigé et explications. Ne publie rien dans les jeux en direct.
 
 Retrouve le questionnaire sous **Questionnaires privés et essai** dans le [portail prof](https://quiz-carto.tofunori.workers.dev/evaluation). Vérifie le barème et les questions avant de lancer la salle. [Guide des évaluations](evaluations.md)
+
+Pour gérer les évaluations existantes, reconnecte Geoquizz puis coche **Gérer les évaluations privées** sur l’écran d’autorisation. Une ancienne autorisation ne donne aucun droit de lecture sur la banque. Si les nouveaux outils sont absents, actualise le connecteur dans ChatGPT. Une lecture communique les questions et leur corrigé à ChatGPT. Ne partage pas la conversation avec les étudiants.
+
+> Liste mes évaluations pour la séance 3. Relis le quiz 2 et signale les ambiguïtés, les distracteurs trop faciles et les questions qui risquent de dépasser les 10 minutes. Propose des corrections et attends ma validation.
+
+> Dans le quiz que je viens de valider, corrige uniquement la question 4. Garde la carte, les autres questions et la pondération de 2 %. Indique la nouvelle révision.
+
+Chaque enregistrement conserve la version précédente, y compris depuis le portail. Pour annuler, demande par exemple « Rétablis la version 2 de ce questionnaire en conservant l’historique ». L’historique commence avec la version disponible lors de la première modification. Une salle conserve le questionnaire et le barème choisis à son ouverture.
 
 ## Plan de réalisation et critères de validation
 
@@ -20,7 +28,7 @@ Retrouve le questionnaire sous **Questionnaires privés et essai** dans le [port
 | --- | --- | --- |
 | 1. Isoler les données | Dans live.js, réserver LIVE-BANK-v1 dans la liaison ROOM. Séparer le brouillon, sa fiche, la copie publiée et sa fiche. | Aucun jeu personnel dans les évaluations. Aucun brouillon dans le catalogue public. |
 | 2. Autoriser le prof | Dans oauth.js, utiliser le fournisseur OAuth Cloudflare, une liaison KV dédiée, une URL de retour exacte, le consentement du prof et PKCE S256. | Le serveur refuse les appels anonymes et les redirections non autorisées. Le mot de passe reste sur le site. |
-| 3. Décrire les outils | Dans connector.js, déclarer les sept outils avec le SDK MCP et valider les données avec Zod. | Rejeter un quiz invalide en entier. Permettre de copier une carte intégrée sans transmettre de code à exécuter. |
+| 3. Décrire les outils | Dans connector.js, déclarer les treize outils avec le SDK MCP et valider les données avec Zod. | Rejeter un quiz invalide en entier. Permettre de copier une carte intégrée sans transmettre de code à exécuter. |
 | 4. Réviser | Dans preview.html, présenter les questions une à une, révéler les réponses à la demande et modifier les textes. | Enregistrer crée une nouvelle révision. Une modification concurrente impose une relecture. |
 | 5. Publier | Publier la révision choisie par transaction. Ajouter les jeux publiés au catalogue et au corrigé. | Une édition ultérieure reste privée jusqu'à sa publication. Le lien vers /host sélectionne le jeu, le prof lance la salle. |
 | 6. Jouer | Dans worker.js, copier la version publiée dans la partie et conserver le moteur de correction existant. | La partie continue avec les mêmes questions après une republication. Le téléphone reçoit le corrigé après la révélation. |
@@ -30,7 +38,13 @@ Retrouve le questionnaire sous **Questionnaires privés et essai** dans le [port
 
 | Outil | Entrées et effet |
 | --- | --- |
-| creer_evaluation_privee | Même contenu que creer_quiz. Dépose un nouveau questionnaire privé, sans accès aux copies, aux notes ou aux évaluations existantes. |
+| creer_evaluation_privee | Même contenu que creer_quiz avec seance, minutes et poids facultatifs. Dépose un questionnaire distinct, sans ouvrir de salle. |
+| lister_evaluations_privees | Filtre facultatif par seance. Donne les identifiants et les révisions, sans les questions. |
+| lire_evaluation_privee | quiz et revision facultative. Affiche énoncés, corrigé, paramètres et types de supports. |
+| analyser_evaluation_privee | quiz et revision facultative. Durée, répétitions, explications, choix et charge indicative. Le prof valide la difficulté et l’exactitude. |
+| modifier_evaluation_privee | quiz, revision actuelle et motif. Champs facultatifs title, desc, seance, minutes, poids et questions. Si questions est fourni, passer la liste complète. Utiliser `{"type":"conserver","numero":4,"ans":1}` pour changer le corrigé du quatrième QCM en gardant sa carte. Les choix commencent à 0. |
+| historique_evaluation_privee | quiz, puis avant pour les pages suivantes. Affiche les révisions par groupes de 20. |
+| restaurer_evaluation_privee | quiz, revision actuelle, cible et motif. Recopie une révision antérieure en créant une nouvelle version. |
 | lister_quiz | Aucun argument. Retourne le catalogue intégré et les titres, identifiants et révisions personnels. |
 | lire_quiz | id. Retourne les questions et le corrigé, ainsi que source pour les modifications. |
 | creer_quiz | title, desc facultatif, questions. Crée un identifiant et la révision 1, privés. |
@@ -56,10 +70,10 @@ Les quiz intégrés sont en lecture seule. Dupliquer avant de les modifier. Un c
 }
 ```
 
-- Entre 1 et 30 questions, 95 000 octets après préparation et 100 quiz personnels par banque. Aucune suppression dans cette version. Réutiliser un brouillon si la banque est pleine.
+- Pour les jeux en direct, entre 1 et 30 questions, 95 000 octets après préparation et 100 quiz personnels par banque. Aucune suppression dans cette version. Réutiliser un brouillon si la banque est pleine.
 - Pour les nouvelles questions, dur vaut 45 secondes par défaut, de 10 à 180. QCM à quatre réponses distinctes, index de 0 à 3. Tolérance numérique de 2 %. Un clic se fait sur le planisphère Equal Earth, avec tol et max en km. Les villes admissibles figurent dans le schéma de l'outil.
 - Une référence désigne une question complète du catalogue intégré, numérotée à partir de 1. La copie publiée garde son contenu. En réenregistrant la source après une mise à jour du catalogue intégré, revérifier les références.
-- L'aperçu montre les textes et les réponses. Les cartes et graphiques complets se consultent dans le corrigé après publication. Pour changer les choix ou les paramètres, passer par la conversation. Aucun accès MCP aux notes, résultats, salles ou évaluations privées.
+- L'aperçu montre les textes et les réponses. Les cartes et graphiques complets se consultent dans le corrigé après publication. Pour changer les choix ou les paramètres, passer par la conversation. Les outils d’évaluation restent séparés des jeux en direct. Aucun accès MCP aux copies, notes, identités ou salles.
 
 ## Essai local reproductible
 

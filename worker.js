@@ -1,3 +1,4 @@
+import { handleBank, privateTools, details } from "./banque.js";
 import { DurableObject } from "cloudflare:workers";
 import { live, handleLive } from "./live.js";
 import { plugin } from "./oauth.js";
@@ -236,7 +237,13 @@ const pinOk = (env, pin) => { if (!env.HOST_PIN || !env.HOST_USER) return false;
 // jamais dans le dépôt public. Sans version modifiée, on prend evalq.js.
 const bank = (env) => env.ROOM.get(env.ROOM.idFromName("QBANK"));
 const bankAll = async (env) => (await (await bank(env).fetch("https://qbank/all")).json()) || {};
-const evalAll = async (env) => { const B = await bankAll(env), Z = { ...EVALZ }; for (const [k, v] of Object.entries(B)) Z[k] = { title: v.title || (EVALZ[k] && EVALZ[k].title) || k, desc: (EVALZ[k] && EVALZ[k].desc) || "", questions: v.questions, edited: true }; return Z; };
+const evalAll = async env => {
+  const Z={...EVALZ};
+  for(const [k,v] of Object.entries(await bankAll(env))){
+    Z[k]={...EVALZ[k],...v,title:v.title||EVALZ[k]?.title||k,desc:v.desc??EVALZ[k]?.desc??"",edited:!v.reset};
+  }
+  return Z;
+};
 const KEEP = ["proj", "grat", "tissot", "fig", "thema", "topo", "sat", "chart", "point", "ville", "shape", "reach", "minA", "lat", "lon", "tol", "max", "unit", "prefix"];
 const cleanQ = (q) => {
   const s = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
@@ -252,7 +259,7 @@ export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (["/mcp", "/authorize", "/register", "/token"].includes(u.pathname) || u.pathname.startsWith("/.well-known/oauth-"))
-      return plugin(req, env, ctx, { pinOk, builtins: QUIZZES, climate: CLIMAT, assetsOf });
+      return plugin(req, env, ctx, { assessments:privateTools(bank(env),()=>evalAll(env)), pinOk, builtins: QUIZZES, climate: CLIMAT, assetsOf });
     if (u.pathname === "/") return page(PLAY, "text/html");
     if (u.pathname === "/host") return page(HOST, "text/html");
     if (u.pathname === "/corrige") return page(CORRIGE, "text/html");
@@ -266,34 +273,43 @@ export default {
     if (u.pathname === "/api/eval/quizzes" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
-      return json(Object.entries(await evalAll(env)).map(([id, z]) => ({ id, title: z.title, desc: z.desc, edited: !!z.edited, orig: !!EVALZ[id], n: z.questions.length, assets: assetsOf(z.questions), kinds: z.questions.map((q) => q.kind) })));
+      return json(Object.entries(await evalAll(env)).map(([id, z]) => ({ id, ...details(id,z), desc: z.desc, edited: !!z.edited, orig: !!EVALZ[id], n: z.questions.length, assets: assetsOf(z.questions), kinds: z.questions.map((q) => q.kind) })));
     }
     if (u.pathname.startsWith("/api/bank/") && req.method === "POST") {
       const b = await req.json().catch(() => ({})), op = u.pathname.slice(10), quiz = String(b.quiz || "");
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
       if (!/^[a-z0-9]{1,20}$/.test(quiz) || Object.hasOwn(Object.prototype,quiz) || quiz === "essai") return json({ error: "quiz" }, 400);
-      if (op === "get") { const Z = (await evalAll(env))[quiz]; return json({ quiz, title: Z ? Z.title : "", edited: !!(Z && Z.edited), orig: !!EVALZ[quiz], questions: Z ? Z.questions.map(fullQ) : [] }); }
-      if (op === "save") {
-        const qs = (Array.isArray(b.questions) ? b.questions : []).slice(0, 60).map(cleanQ).filter(Boolean);
-        if (!qs.length) return json({ error: "vide" }, 400);
-        const v = { title: String(b.title || "").trim().slice(0, 120), questions: qs, at: Date.now() };
-        if (new TextEncoder().encode(JSON.stringify(v)).length > 110000) return json({ error: "taille" }, 413);
-        await bank(env).fetch("https://qbank/set", { method: "POST", body: JSON.stringify({ quiz, v }) });
-        return json({ ok: true, n: qs.length });
+      if (op === "get") { const Z = (await evalAll(env))[quiz]; return json({ ...details(quiz,Z), title: Z ? Z.title : "", edited: !!(Z && Z.edited), orig: !!EVALZ[quiz], questions: Z ? Z.questions.map(fullQ) : [] }); }
+      if (op === "save" || op === "reset") {
+        const reset=op==="reset";
+        let v;
+        if(!reset){
+          const qs=(Array.isArray(b.questions)?b.questions:[]).slice(0,60).map(cleanQ).filter(Boolean);
+          if(!qs.length)return json({error:"vide"},400);
+          const prev=(await evalAll(env))[quiz], {minutes,poids,seance}=details(quiz,prev);
+          v={title:String(b.title||"").trim().slice(0,120),questions:qs,desc:prev?.desc||"",
+            minutes:b.minutes??minutes,poids:b.poids??poids,seance:b.seance??seance};
+          if(!Number.isInteger(v.minutes)||v.minutes<1||v.minutes>60||!settings({weight:v.poids},[])||
+            (v.seance!==null && (!Number.isInteger(v.seance)||v.seance<1||v.seance>14)))
+            return json({error:"Réglages invalides"},400);
+        }
+        return bank(env).fetch("https://qbank/set",{method:"POST",body:JSON.stringify({
+          quiz,v,reset,revision:b.revision,auteur:"Portail",motif:reset?"Retour à l’original":"Modification dans le portail"
+        })});
       }
-      if (op === "reset") { await bank(env).fetch("https://qbank/set", { method: "POST", body: JSON.stringify({ quiz, v: null }) }); return json({ ok: true }); }
       return json({ error: "op" }, 400);
     }
     if (u.pathname === "/api/eval/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
       const ZZ = (await evalAll(env))[b.quiz];
-      if (!ZZ) return json({ error: "quiz" }, 400);
+      if (!ZZ?.questions) return json({ error: "quiz" }, 400);
+      if(b.revision!=null && b.revision!==details(b.quiz,ZZ).revision)return json({error:"Version périmée"},409);
       const allow = Array.isArray(b.allow) ? [...new Set(b.allow.map((x) => String(x).toUpperCase().replace(/[\s-]/g, "")).filter((x) => /^[A-Z0-9]{6,14}$/.test(x)))].slice(0, 300) : [];
-      const config = settings(b,allow);
+      const config = settings({weight:ZZ.poids,...b},allow);
       if (!config || (b.allow != null && (!Array.isArray(b.allow) || b.allow.length !== allow.length)))
         return json({error:"Réglages invalides"},400);
-      const mins = Math.min(60, Math.max(1, Number(b.mins) || 10));
+      const mins = Math.min(60, Math.max(1, Number(b.mins) || ZZ.minutes || 10));
       for (let k = 0; k < 6; k++) {
         const code = rid(4), key = rid(16);
         const r = await env.ROOM.get(env.ROOM.idFromName("E-" + code)).fetch("https://ev/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz, mins, allow, title: ZZ.title, qs: ZZ.questions, ...config }) });
@@ -373,21 +389,8 @@ export class Room extends DurableObject {
       return v ? new Response(v.b, { headers: { "content-type": v.t, "cache-control": "public, max-age=604800" } }) : json({ error: "absent" }, 404);
     }
     if (u.hostname === "live") return handleLive(this.ctx.storage, u.pathname.slice(1), await req.json());
-    if (u.hostname === "qbank") {
-      // Une entrée par brouillon. Lire aussi les anciennes versions regroupées.
-      const store=this.ctx.storage;
-      if (u.pathname === "/set") {
-        const {quiz,v,createOnly}=await req.json();
-        if(createOnly && await store.get("item:"+quiz)) return json({error:"exists"},409);
-        await store.put("item:"+quiz,v||null);
-        return json({ok:true});
-      }
-      const all=(await store.get("bank"))||{};
-      for(const [key,value] of await store.list({prefix:"item:"})){
-        if(value) all[key.slice(5)]=value; else delete all[key.slice(5)];
-      }
-      return json(all);
-    }
+    if (u.hostname === "qbank")
+      return handleBank(this.ctx.storage,u.pathname,req.method==="POST" ? await req.json() : {},EVALZ);
     if (u.hostname === "evcur") {
       if (u.pathname === "/set") { await this.ctx.storage.put("cur", (await req.json()).code); return json({ ok: true }); }
       return json({ code: (await this.ctx.storage.get("cur")) || null });

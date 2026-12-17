@@ -119,13 +119,15 @@ function login(msg){
 }
 // Les 10 quiz notés de la session (plan du 2026-11-30) : au début du cours, sur la matière du cours d'avant.
 const SESSION=SESSIONQ;
+const preset=z=>[z.seance?"Séance "+z.seance:"Séance à préciser",z.n+(z.n===1?" question":" questions"),z.minutes+" min",z.poids.toLocaleString("fr-CA")+" %","v"+z.revision].join(" · ");
 function setup(msg){
   clearInterval(poll);
-  const allow=sessionStorage.getItem("evalAllow")||"",mins=sessionStorage.getItem("evalMins")||"10",t=todayQ();
-  const next=(SESSION.find(x=>x[1]>=t)||[])[0];
-  const row=([k,d,c,m,title],i)=>{const z=QZ.find(x=>x.id===k),now=d===t,nx=k===next&&!now;
+  const allow=sessionStorage.getItem("evalAllow")||"",mins="10",t=todayQ();
+  const dates=k=>{const z=QZ.find(x=>x.id===k);return z?.seance ? SESSION.find(x=>x[2]===z.seance)?.[1] : SESSION.find(x=>x[0]===k)?.[1]};
+  const next=SESSION.map(x=>dates(x[0])).filter(d=>d>=t).sort()[0];
+  const row=([k,d,c,m,title],i)=>{const z=QZ.find(x=>x.id===k),date=dates(k),now=date===t,nx=!!date&&date===next&&!now;
     return `<div class="qrow${now||nx?" hot":""}${z?"":" later"}"><div class="qn">${i+1}</div>
-     <div class="qi"><b>Quiz ${i+1} · ${esc(title)}</b><small>${jourQ(d)} · début du cours ${c} · matière du cours ${m}${z?` · ${z.n} questions`:""}</small></div>
+     <div class="qi"><b>${z?esc(z.title):`Quiz ${i+1} · ${esc(title)}`}</b><small>${date?jourQ(date)+" · ":""}${z?preset(z):"Séance "+c} · matière du cours ${m}</small></div>
      ${now?`<span class="pill">Aujourd'hui</span>`:nx?`<span class="pill line">Prochain</span>`:""}
      <button class="btn line" data-ed="${k}">${z?"Voir et modifier":"Écrire les questions"}</button>
      ${z?`<button class="btn${now||nx?" pink":""}" data-go="${k}">Lancer</button>`:""}</div>`};
@@ -135,6 +137,8 @@ function setup(msg){
    <p class="note">En arrivant au cours, clique sur « Lancer » à côté du quiz du jour. Les étudiants ouvrent la page étudiant et entrent leur nom et leur code permanent. Tu cliques ensuite sur « Commencer ».</p>
    <p class="err">${msg||""}</p>
    <section class="panel"><h2>Réglages de la prochaine évaluation</h2>
+     <label><input type="checkbox" id="preset" checked> Utiliser la durée et la valeur indiquées sur chaque quiz noté</label>
+     <p class="note">Modifier les champs ci-dessous remplace ces réglages pour le prochain lancement.</p>
      <div class="setup"><label>Valeur dans le cours (%)<input class="inp" id="weight" type="number" step="0.01" min="0.01" max="100" value="2"></label>
      <label>Durée de base (minutes)<input class="inp" id="mins" type="number" min="1" max="60" value="${esc(mins)}"></label></div>
      <details><summary>Admission et temps supplémentaire</summary>
@@ -144,10 +148,11 @@ function setup(msg){
      <p class="note">Tu peux aussi ajuster chaque durée dans la salle d’attente. Ces réglages restent sur l’écran privé.</p></details>
      <p class="err" id="setupError" role="alert"></p></section>
    <div class="panel"><h2>Calendrier du cours</h2>${SESSION.map(row).join("")}</div>
-   ${extra.length?`<div class="panel"><h2>Questionnaires privés et essai</h2>${extra.map(z=>`<div class="qrow"><div class="qn">·</div><div class="qi"><b>${esc(z.title)}</b><small>${z.n} questions · ${z.id==="essai"?"Essai non noté":"À vérifier avant de lancer"}</small></div>${z.id==="essai"?"":`<button class="btn line" data-ed="${esc(z.id)}">Voir et modifier</button>`}<button class="btn line" data-go="${esc(z.id)}">Lancer</button></div>`).join("")}</div>`:""}
+   ${extra.length?`<div class="panel"><h2>Questionnaires privés et essai</h2>${extra.map(z=>`<div class="qrow"><div class="qn">·</div><div class="qi"><b>${esc(z.title)}</b><small>${z.id==="essai"?z.n+" questions · Essai non noté":preset(z)+" · À vérifier avant de lancer"}</small></div>${z.id==="essai"?"":`<button class="btn line" data-ed="${esc(z.id)}">Voir et modifier</button>`}<button class="btn line" data-go="${esc(z.id)}">Lancer</button></div>`).join("")}</div>`:""}
    <details class="panel"><summary>Reprendre une salle</summary><p>Entre les quatre lettres de la salle encore active ou clôturée depuis moins de 24 h.</p><input class="inp" id="roomCode" maxlength="4" placeholder="Code de salle"><button class="btn line" id="recover">Retrouver la salle</button></details>
    ${unlockArchive}</div>`;
   wireArchive();
+  $("#mins").oninput=$("#weight").oninput=()=>{$("#preset").checked=false};
   $("#recover").onclick=async()=>{
     const r=await post("/api/eval/recover",{pin:PIN,code:$("#roomCode").value.toUpperCase()});
     if(!r.ok)return alert("Salle introuvable ou expirée.");
@@ -161,12 +166,13 @@ let ED=null;
 async function edit(k){
   const r=await post("/api/bank/get",{pin:PIN,quiz:k});if(!r.ok)return setup("Impossible d'ouvrir les questions.");
   const d=await r.json(),S=SESSION.find(x=>x[0]===k),i=SESSION.indexOf(S);
-  ED={k,orig:d.orig,edited:d.edited,title:d.title||(S?`Quiz ${i+1} · ${S[4]}`:k),qs:d.questions.length?d.questions:[blankQ()],dirty:false};
+  ED={k,hasSession:!!d.seance,revision:d.revision,seance:d.seance,minutes:d.minutes,poids:d.poids,orig:d.orig,edited:d.edited,title:d.title||(S?`Quiz ${i+1} · ${S[4]}`:k),qs:d.questions.length?d.questions:[blankQ()],dirty:false};
   drawEd();scrollTo(0,0);
 }
 const blankQ=()=>({type:"qcm",kind:"Question",q:"",choices:["","","",""],ans:0,why:"",dur:50});
 function readEd(){
   ED.title=$("#edt").value;
+  ED.seance=+$("#edSession").value||null;ED.minutes=+$("#edTime").value;ED.poids=+$("#edWeight").value;
   app.querySelectorAll(".qe").forEach((el,i)=>{const q=ED.qs[i];q.q=el.querySelector(".eq").value;q.why=el.querySelector(".ew").value;q.dur=+el.querySelector(".ed").value||50;
     if(q.type==="qcm"){q.choices=[...el.querySelectorAll(".ec")].map(x=>x.value);const c=el.querySelector("input[type=radio]:checked");q.ans=c?+c.value:0}});
 }
@@ -174,7 +180,12 @@ function drawEd(msg){
   const tot=ED.qs.reduce((a,q)=>a+(+q.dur||0),0);
   app.innerHTML=`${navBar("/evaluation")}<div class="wrap"><div class="top"><span class="tag">Geoquizz · Modifier un quiz noté</span><button class="lnk" id="back">Retour au portail</button></div>
    <input class="inp edtitle" id="edt" value="${esc(ED.title)}" aria-label="Titre du quiz">
-   <p class="note">${ED.qs.length} questions · environ ${Math.round(tot/60)} min si chaque élève prend le temps prévu. La bonne réponse est celle cochée. L'ordre des questions et des choix est mélangé pour chaque élève.${ED.edited?" Version modifiée par toi.":""}</p>
+   <div class="setup">
+    <label>Séance du quiz<input class="inp" id="edSession" type="number" min="1" max="14" value="${ED.seance??""}"${ED.hasSession?" required":""}></label>
+    <label>Durée (min)<input class="inp" id="edTime" type="number" min="1" max="60" required value="${ED.minutes}"></label>
+    <label>Valeur (%)<input class="inp" id="edWeight" type="number" min="0.01" max="100" step="0.01" required value="${ED.poids}"></label>
+   </div>
+   <p class="note">${ED.revision?"Version "+ED.revision+" · ":""}${ED.qs.length} questions · environ ${Math.round(tot/60)} min si chaque élève prend le temps prévu. La bonne réponse est celle cochée. L'ordre des questions et des choix est mélangé pour chaque élève.${ED.edited?" Version modifiée par toi.":""}</p>
    <p class="err" id="edmsg">${msg||""}</p>
    ${ED.qs.map((q,i)=>`<div class="panel qe"><div class="qeh"><b>Question ${i+1}</b><span class="acts"><button class="lnk" data-up="${i}"${i?"":" disabled"}>Monter</button><button class="lnk" data-dn="${i}"${i<ED.qs.length-1?"":" disabled"}>Descendre</button><button class="lnk" data-rm="${i}">Supprimer</button></span></div>
      <textarea class="inp eq" rows="2" placeholder="La question">${esc(q.q)}</textarea>
@@ -193,10 +204,11 @@ function drawEd(msg){
   app.querySelectorAll("textarea,input").forEach(x=>x.oninput=()=>{ED.dirty=true});
   $("#back").onclick=async()=>{readEd();if(ED.dirty&&!confirmLeave())return;ED=null;await refreshQZ();setup()};
   $("#save").onclick=saveEd;
-  if($("#reset"))$("#reset").onclick=async()=>{const r=await post("/api/bank/reset",{pin:PIN,quiz:ED.k});if(!r.ok)return drawEd("Impossible de revenir à l'origine.");edit(ED.k)};
+  if($("#reset"))$("#reset").onclick=async()=>{const r=await post("/api/bank/reset",{pin:PIN,quiz:ED.k,revision:ED.revision});if(!r.ok)return drawEd(r.status===409?"Version modifiée ailleurs. Rouvre le questionnaire.":"Impossible de revenir à l'origine.");edit(ED.k)};
 }
 function confirmLeave(){const m=$("#edmsg");if(m.dataset.warn){return true}m.dataset.warn=1;m.textContent="Tu as des changements non enregistrés. Clique « Enregistrer », ou encore « Retour au portail » pour les abandonner.";return false}
 async function saveEd(){
+  for(const sel of ["#edSession","#edTime","#edWeight"])if(!$(sel).reportValidity())return;
   readEd();
   for(const [i,q] of ED.qs.entries()){
     if(!q.q.trim())return drawEd(`La question ${i+1} est vide.`);
@@ -204,15 +216,15 @@ async function saveEd(){
       const keep=c.map((x,j)=>[x,j]).filter(x=>x[0]);q.ans=keep.findIndex(x=>x[1]===q.ans);q.choices=keep.map(x=>x[0]);}
   }
   const b=$("#save");b.disabled=true;b.textContent="Enregistrement…";
-  const r=await post("/api/bank/save",{pin:PIN,quiz:ED.k,title:ED.title,questions:ED.qs});
-  if(!r.ok)return drawEd(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'enregistrer. Réessaie.");
-  ED.dirty=false;ED.edited=true;drawEd("");const m=$("#edmsg");m.className="ok";m.textContent="Enregistré. La prochaine fois que tu lances ce quiz, ce sont ces questions qui sortent.";
+  const r=await post("/api/bank/save",{pin:PIN,quiz:ED.k,revision:ED.revision,seance:ED.seance,minutes:ED.minutes,poids:ED.poids,title:ED.title,questions:ED.qs});
+  if(!r.ok)return drawEd(r.status===409?"Une autre version a été enregistrée. Copie tes changements puis rouvre le questionnaire.":r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'enregistrer. Réessaie.");
+  ED.revision=(await r.json()).revision;ED.hasSession=!!ED.seance;ED.dirty=false;ED.edited=true;drawEd("");const m=$("#edmsg");m.className="ok";m.textContent="Enregistré. La prochaine fois que tu lances ce quiz, ce sont ces questions qui sortent.";
 }
 async function refreshQZ(){const r=await post("/api/eval/quizzes",{pin:PIN});if(r.ok)QZ=await r.json()}
 async function launch(quiz,btn){
-  const z=QZ.find(x=>x.id===quiz),m=Number($("#mins").value),weight=Number($("#weight").value),extra={};
+  const z=QZ.find(x=>x.id===quiz),use=quiz!=="essai"&&$("#preset").checked,m=use?z.minutes:Number($("#mins").value),weight=use?z.poids:Number($("#weight").value),extra={};
   const fail=msg=>{$("#setupError").textContent=msg;$("#setupError").scrollIntoView({block:"center"})};
-  if(!$("#mins").checkValidity()||!m||!$("#weight").checkValidity()||!weight)return fail("Vérifie la durée et la pondération.");
+  if(!use&&(!$("#mins").checkValidity()||!m||!$("#weight").checkValidity()||!weight))return fail("Vérifie la durée et la pondération.");
   const codes=[...new Set($("#allow").value.toUpperCase().split(/[\s,;]+/).filter(Boolean).map(c=>c.replace(/-/g,"")))];
   if(codes.length>300||codes.some(c=>!/^[A-Z0-9]{6,14}$/.test(c)))return fail("Vérifie les codes permanents. Maximum de 300 codes.");
   for(const line of $("#extra").value.trim().toUpperCase().split(/\n/)){
@@ -225,7 +237,8 @@ async function launch(quiz,btn){
   app.querySelectorAll("[data-go]").forEach(b=>b.disabled=true);btn.textContent="Ouverture…";
   try{await prepare(z,PIN,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
   catch(e){return setup(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion.")}
-  const r=await post("/api/eval/new",{pin:PIN,quiz,mins:m,allow:codes,weight,extra});
+  const r=await post("/api/eval/new",{pin:PIN,quiz,revision:z.revision,mins:m,allow:codes,weight,extra});
+  if(r.status===409){await refreshQZ();return setup("Le questionnaire a changé. Vérifie sa nouvelle version avant de lancer.")}
   if(!r.ok)return setup(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'ouvrir le quiz. Réessaie.");
   E=await r.json();saved=false;keepE();live();
 }
