@@ -1,3 +1,4 @@
+try{localStorage.removeItem("quizPin")}catch{}
 const COLORS=["#c8105c","#1f6f9c","#1f8a5b","#d98a00","#6a3fb5","#d2491f","#0f8f95","#e0559b","#243b6b","#6f9a1b","#8a5a2b","#55636e"];
 const MOIS=["J","F","M","A","M","J","J","A","S","O","N","D"];
 const fr=(n,d=0)=>Number(n).toLocaleString("fr-CA",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -267,12 +268,12 @@ function connect(params,onmsg,onstatus){
 }
 
 // Entrée du prof : nom d'utilisateur + mot de passe, gardés ensemble dans ce navigateur (« nom:mot de passe »).
-function credForm(){let c="";try{c=localStorage.getItem("quizPin")||""}catch(e){}const i=c.indexOf(":"),u=i>0?c.slice(0,i):"",p=i>0?c.slice(i+1):"";
+function credForm(){let c="";try{c=sessionStorage.getItem("quizPin")||""}catch(e){}const i=c.indexOf(":"),u=i>0?c.slice(0,i):"",p=i>0?c.slice(i+1):"";
   return `<input class="inp" id="user" placeholder="Nom d'utilisateur" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u)}"><input class="inp" id="pin" type="password" placeholder="Mot de passe" autocomplete="current-password" value="${esc(p)}">`}
 function credRead(){return document.getElementById("user").value.trim()+":"+document.getElementById("pin").value.trim()}
-function credGet(){try{return localStorage.getItem("quizPin")||""}catch(e){return ""}}
+function credGet(){try{return sessionStorage.getItem("quizPin")||""}catch(e){return ""}}
 async function credOk(){const c=credGet();if(c.indexOf(":")<1)return false;try{return (await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin:c})})).ok}catch(e){return false}}
-function credOut(){try{localStorage.removeItem("quizPin")}catch(e){}location.reload()}
+function credOut(){try{sessionStorage.removeItem("quizPin");sessionStorage.removeItem("quizEvalHost");sessionStorage.removeItem("evalAllow")}catch(e){}location.reload()}
 
 const SESSIONQ=[
  ["quiz1","2027-01-19",2,1,"Pourquoi on fait des cartes"],

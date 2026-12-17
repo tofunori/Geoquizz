@@ -9,6 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
 <script src="/common.js"></script>
 <script src="/build.js"></script>
+<script src="/resultats.js"></script>
 <style>
 body{background:#fff}
 .wrap{max-width:1100px;margin:0 auto;padding:28px 16px 60px;display:flex;flex-direction:column;gap:22px;position:relative;z-index:1}
@@ -62,6 +63,37 @@ textarea.inp{font-family:var(--mono);font-size:1rem;min-height:110px;resize:vert
 .pill.line{background:none;color:var(--accent);border:1.5px solid var(--accent)}
 details.panel summary{cursor:pointer}
 @media (max-width:600px){.qrow{flex-wrap:wrap}.qrow .btn,.qrow>.note{width:100%}.qrow>.note{padding-left:calc(2.6rem + 16px)}}
+body{background:#f4f8f8}
+.wrap .panel{border-radius:18px;box-shadow:0 4px 18px #0a354707}
+.wrap .qrow{padding-block:14px}
+.wrap .hot{background:#e3f6ef;border-radius:12px}
+h1{letter-spacing:-.04em}
+.hero,.numbers{border-radius:18px;background:#092737;color:white;padding:24px}
+.hero h1{color:white;font-size:clamp(1.7rem,4vw,2.65rem);margin:12px 0}
+.hero .tag{color:#90e3ce}
+.hero p{color:#d0e8e8;line-height:1.5}
+.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.grid .st{border-radius:12px;background:white;gap:6px;padding:14px;overflow-wrap:anywhere}
+.grid .done{background:var(--goodbg)}
+.grid .check{background:#fff2ce;border-color:#cba14f}
+.grid select{padding:8px;font-size:.92rem;width:100%}
+.setup,.numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.numbers{grid-template-columns:repeat(4,minmax(0,1fr));font-size:.88rem}
+.numbers b{display:block;font:800 clamp(1.15rem,2vw,1.7rem) var(--display);color:#90e3ce}
+.scorecard,.item,.vault,details.panel{overflow-wrap:anywhere}
+.scorecard h2{margin-top:12px}
+.item,.vault{border-top:1px solid var(--line);padding:12px 0;line-height:1.55}
+.vault{border:1px solid #b4d7cf;border-radius:12px;padding:16px;background:#f1fbf7}
+summary{cursor:pointer;font-weight:650}
+details[open]>summary,.vault>*{margin-bottom:12px}
+.item p,.item .actions{margin-top:12px}
+.item .fix{margin-bottom:10px;max-width:100%}
+.meter{display:flex;white-space:nowrap;gap:16px;align-items:center;font-size:.92rem}
+.meter progress{accent-color:#14776a;width:min(55%,360px)}
+.setup label,.setup input{min-width:0}
+.wrap .stats{flex-wrap:wrap;gap:16px}
+.wrap .top,.wrap .acts{flex-wrap:wrap;gap:12px}
+@media(max-width:650px){.numbers{grid-template-columns:1fr 1fr}.setup{grid-template-columns:1fr}.wrap .panel,.hero{padding:16px}.url{font-size:1rem}.wrap .btn{white-space:normal}.wrap .grid{grid-template-columns:1fr}}
 </style>
 </head><body>
 <div id="app"></div>
@@ -69,9 +101,10 @@ details.panel summary{cursor:pointer}
 // Écran du prof pour les quiz notés. Chaque étudiant entre son prénom, son nom et son code permanent UQTR.
 // Choix de Thierry (2026-12-13) : les noms restent sur le serveur jusqu'à « Effacer du serveur » (24 h au plus).
 const app=$("#app");
-let PIN=localStorage.getItem("quizPin")||"",QZ=[],E=null,ST=null,poll=null,off=0,raf=0,saved=false;
-try{E=JSON.parse(localStorage.getItem("quizEvalHost")||"null")}catch(e){}
-const keepE=()=>{try{E?localStorage.setItem("quizEvalHost",JSON.stringify(E)):localStorage.removeItem("quizEvalHost")}catch(e){}};
+try{localStorage.removeItem("evalAllow");localStorage.removeItem("quizEvalHost")}catch{}
+let PIN=sessionStorage.getItem("quizPin")||"",QZ=[],E=null,ST=null,poll=null,off=0,raf=0,saved=false;
+try{E=JSON.parse(sessionStorage.getItem("quizEvalHost")||"null")}catch(e){}
+const keepE=()=>{try{E?sessionStorage.setItem("quizEvalHost",JSON.stringify(E)):sessionStorage.removeItem("quizEvalHost")}catch(e){}};
 const post=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify(b)});
 async function op(o,b={}){const r=await post("/api/eval/"+o,{code:E.code,key:E.key,...b});if(!r.ok)throw Object.assign(new Error("op"),{status:r.status});return r.json()}
 
@@ -82,13 +115,13 @@ function login(msg){
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button><a href="/host" style="color:var(--muted);text-align:center;font-weight:600">Retour aux quiz en direct</a></form></div>`;
   $("#f").onsubmit=async e=>{e.preventDefault();PIN=credRead();
     const r=await post("/api/eval/quizzes",{pin:PIN});if(!r.ok)return login("Nom d'utilisateur ou mot de passe refusé.");
-    QZ=await r.json();try{localStorage.setItem("quizPin",PIN)}catch(e){}setup();};
+    QZ=await r.json();try{sessionStorage.setItem("quizPin",PIN)}catch(e){}setup();};
 }
 // Les 10 quiz notés de la session (plan du 2026-11-30) : au début du cours, sur la matière du cours d'avant.
 const SESSION=SESSIONQ;
 function setup(msg){
   clearInterval(poll);
-  const allow=localStorage.getItem("evalAllow")||"",mins=localStorage.getItem("evalMins")||"10",t=todayQ();
+  const allow=sessionStorage.getItem("evalAllow")||"",mins=sessionStorage.getItem("evalMins")||"10",t=todayQ();
   const next=(SESSION.find(x=>x[1]>=t)||[])[0];
   const row=([k,d,c,m,title],i)=>{const z=QZ.find(x=>x.id===k),now=d===t,nx=k===next&&!now;
     return `<div class="qrow${now||nx?" hot":""}${z?"":" later"}"><div class="qn">${i+1}</div>
@@ -98,15 +131,28 @@ function setup(msg){
      ${z?`<button class="btn${now||nx?" pink":""}" data-go="${k}">Lancer</button>`:""}</div>`};
   const extra=QZ.filter(z=>!SESSION.some(x=>x[0]===z.id));
   app.innerHTML=`${navBar("/evaluation")}<div class="wrap"><div class="top"><span class="tag">Geoquizz · Portail du prof</span></div>
-   <h1>Les quiz notés · GEO1118 hiver 2027</h1>
+   <section class="hero"><span class="tag">GEO1118 · Hiver 2027</span><h1>Évaluations individuelles</h1><p>Prépare le barème, accueille le groupe et vérifie les copies avant de transférer les notes.</p></section>
    <p class="note">En arrivant au cours, clique sur « Lancer » à côté du quiz du jour. Les étudiants ouvrent la page étudiant et entrent leur nom et leur code permanent. Tu cliques ensuite sur « Commencer ».</p>
    <p class="err">${msg||""}</p>
-   <div class="panel">${SESSION.map(row).join("")}</div>
-   ${extra.length?`<div class="panel"><h2>Pour tester</h2>${extra.map(z=>`<div class="qrow"><div class="qn">·</div><div class="qi"><b>${esc(z.title)}</b><small>${esc(z.desc)} · ${z.n} questions</small></div><button class="btn line" data-go="${z.id}">Lancer</button></div>`).join("")}</div>`:""}
-   <details class="panel"><summary><b>Réglages</b> <span class="note">(durée, liste de codes permanents)</span></summary>
-     <label>Durée (minutes) <input class="inp num" id="mins" type="number" min="1" max="60" value="${esc(mins)}" style="width:7em;display:inline-block;margin-left:.5em"></label>
-     <p class="note">Codes permanents permis (facultatif). Colle ceux de ta liste de classe, un par ligne : le serveur refuse les autres, ce qui attrape les fautes de frappe. Laisse vide pour accepter tout code permanent. La liste reste dans ton navigateur.</p>
-     <textarea class="inp" id="allow" placeholder="ABCD12345678&#10;EFGH23456789&#10;...">${esc(allow)}</textarea></details></div>`;
+   <section class="panel"><h2>Réglages de la prochaine évaluation</h2>
+     <div class="setup"><label>Valeur dans le cours (%)<input class="inp" id="weight" type="number" step="0.01" min="0.01" max="100" value="2"></label>
+     <label>Durée de base (minutes)<input class="inp" id="mins" type="number" min="1" max="60" value="${esc(mins)}"></label></div>
+     <details><summary>Admission et temps supplémentaire</summary>
+     <p class="note">Un code permanent par ligne. Laisse la liste vide pour une admission libre. Les codes sont transmis au serveur pour la durée de l’évaluation.</p>
+     <textarea class="inp" aria-label="Codes admis" id="allow" placeholder="ABCD12345678">${esc(allow)}</textarea>
+     <label>Temps supplémentaire par code (+25 %, +33 % ou +50 %)<textarea class="inp" id="extra" placeholder="ABCD12345678 50"></textarea></label>
+     <p class="note">Tu peux aussi ajuster chaque durée dans la salle d’attente. Ces réglages restent sur l’écran privé.</p></details>
+     <p class="err" id="setupError" role="alert"></p></section>
+   <div class="panel"><h2>Calendrier du cours</h2>${SESSION.map(row).join("")}</div>
+   ${extra.length?`<div class="panel"><h2>Questionnaires privés et essai</h2>${extra.map(z=>`<div class="qrow"><div class="qn">·</div><div class="qi"><b>${esc(z.title)}</b><small>${z.n} questions · ${z.id==="essai"?"Essai non noté":"À vérifier avant de lancer"}</small></div>${z.id==="essai"?"":`<button class="btn line" data-ed="${esc(z.id)}">Voir et modifier</button>`}<button class="btn line" data-go="${esc(z.id)}">Lancer</button></div>`).join("")}</div>`:""}
+   <details class="panel"><summary>Reprendre une salle</summary><p>Entre les quatre lettres de la salle encore active ou clôturée depuis moins de 24 h.</p><input class="inp" id="roomCode" maxlength="4" placeholder="Code de salle"><button class="btn line" id="recover">Retrouver la salle</button></details>
+   ${unlockArchive}</div>`;
+  wireArchive();
+  $("#recover").onclick=async()=>{
+    const r=await post("/api/eval/recover",{pin:PIN,code:$("#roomCode").value.toUpperCase()});
+    if(!r.ok)return alert("Salle introuvable ou expirée.");
+    E=await r.json();keepE();live();
+  };
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>launch(b.dataset.go,b));
   app.querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>edit(b.dataset.ed));
 }
@@ -132,7 +178,7 @@ function drawEd(msg){
    <p class="err" id="edmsg">${msg||""}</p>
    ${ED.qs.map((q,i)=>`<div class="panel qe"><div class="qeh"><b>Question ${i+1}</b><span class="acts"><button class="lnk" data-up="${i}"${i?"":" disabled"}>Monter</button><button class="lnk" data-dn="${i}"${i<ED.qs.length-1?"":" disabled"}>Descendre</button><button class="lnk" data-rm="${i}">Supprimer</button></span></div>
      <textarea class="inp eq" rows="2" placeholder="La question">${esc(q.q)}</textarea>
-     ${q.type==="qcm"?`<div class="ecs">${q.choices.map((c,j)=>`<label class="ecl"><input type="radio" name="a${i}" value="${j}"${j===q.ans?" checked":""} title="Bonne réponse"><input class="inp ec" value="${esc(c)}" placeholder="Choix ${j+1}"></label>`).join("")}</div>
+     ${q.type==="qcm"?`<div class="ecs">${q.choices.map((c,j)=>`<label class="ecl"><input type="radio" name="a${i}" value="${j}"${j===q.ans?" checked":""} title="Bonne réponse"><input class="inp ec" maxlength="200" value="${esc(c)}" placeholder="Choix ${j+1}"></label>`).join("")}</div>
        <span class="acts"><button class="lnk" data-addc="${i}"${q.choices.length<6?"":" disabled"}>Ajouter un choix</button>${q.choices.length>2?`<button class="lnk" data-rmc="${i}">Retirer le dernier choix</button>`:""}</span>`
        :`<p class="note">Question avec carte ou image : seuls le texte, l'explication et le temps se modifient ici.</p>`}
      <textarea class="inp ew" rows="2" placeholder="Explication (montrée dans le corrigé)">${esc(q.why||"")}</textarea>
@@ -154,7 +200,7 @@ async function saveEd(){
   readEd();
   for(const [i,q] of ED.qs.entries()){
     if(!q.q.trim())return drawEd(`La question ${i+1} est vide.`);
-    if(q.type==="qcm"){const c=q.choices.map(x=>x.trim());if(c.filter(Boolean).length<2)return drawEd(`La question ${i+1} a besoin d'au moins deux choix.`);if(!c[q.ans])return drawEd(`À la question ${i+1}, la bonne réponse cochée est vide.`);
+    if(q.type==="qcm"){const c=q.choices.map(x=>x.trim());if(new Set(c.filter(Boolean).map(t=>t.normalize().toLowerCase())).size!==c.filter(Boolean).length)return drawEd("Chaque choix de réponse doit être distinct.");if(c.filter(Boolean).length<2)return drawEd(`La question ${i+1} a besoin d'au moins deux choix.`);if(!c[q.ans])return drawEd(`À la question ${i+1}, la bonne réponse cochée est vide.`);
       const keep=c.map((x,j)=>[x,j]).filter(x=>x[0]);q.ans=keep.findIndex(x=>x[1]===q.ans);q.choices=keep.map(x=>x[0]);}
   }
   const b=$("#save");b.disabled=true;b.textContent="Enregistrement…";
@@ -164,23 +210,33 @@ async function saveEd(){
 }
 async function refreshQZ(){const r=await post("/api/eval/quizzes",{pin:PIN});if(r.ok)QZ=await r.json()}
 async function launch(quiz,btn){
-  const z=QZ.find(x=>x.id===quiz),m=+$("#mins").value||10,codes=[...new Set($("#allow").value.toUpperCase().split(/[\s,;]+/).map(x=>x.replace(/-/g,"")).filter(x=>/^[A-Z0-9]{6,14}$/.test(x)))];
-  try{localStorage.setItem("evalAllow",codes.join("\n"));localStorage.setItem("evalMins",String(m))}catch(e){}
+  const z=QZ.find(x=>x.id===quiz),m=Number($("#mins").value),weight=Number($("#weight").value),extra={};
+  const fail=msg=>{$("#setupError").textContent=msg;$("#setupError").scrollIntoView({block:"center"})};
+  if(!$("#mins").checkValidity()||!m||!$("#weight").checkValidity()||!weight)return fail("Vérifie la durée et la pondération.");
+  const codes=[...new Set($("#allow").value.toUpperCase().split(/[\s,;]+/).filter(Boolean).map(c=>c.replace(/-/g,"")))];
+  if(codes.length>300||codes.some(c=>!/^[A-Z0-9]{6,14}$/.test(c)))return fail("Vérifie les codes permanents. Maximum de 300 codes.");
+  for(const line of $("#extra").value.trim().toUpperCase().split(/\n/)){
+    if(!line.trim())continue;
+    const match=line.trim().match(/^([A-Z0-9]{6,14})\s+\+?(25|33|50)\s*%?$/);
+    if(!match||extra[match[1]]||(codes.length&&!codes.includes(match[1])))return fail("Utilise un code admis suivi de 25, 33 ou 50, une seule fois par personne.");
+    extra[match[1]]=Number(match[2]);
+  }
+  try{sessionStorage.setItem("evalAllow",codes.join("\n"));sessionStorage.setItem("evalMins",String(m))}catch(e){}
   app.querySelectorAll("[data-go]").forEach(b=>b.disabled=true);btn.textContent="Ouverture…";
   try{await prepare(z,PIN,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
   catch(e){return setup(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion.")}
-  const r=await post("/api/eval/new",{pin:PIN,quiz,mins:m,allow:codes});
+  const r=await post("/api/eval/new",{pin:PIN,quiz,mins:m,allow:codes,weight,extra});
   if(!r.ok)return setup(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'ouvrir le quiz. Réessaie.");
   E=await r.json();saved=false;keepE();live();
 }
-function live(){clearInterval(poll);app.innerHTML="";tickState();poll=setInterval(tickState,2000)}
+function live(){saved=false;PROJ=false;currentReport=reportSession=null;clearInterval(poll);app.innerHTML="";tickState();poll=setInterval(tickState,2000)}
 async function tickState(){
-  try{ST=await op("state");off=ST.now-Date.now();draw()}
+  try{const session=E,r=await op("state");if(E!==session||ST&&ST.code===r.code&&ST.now>r.now)return;ST=r;off=ST.now-Date.now();draw()}
   catch(e){if(e.status===404||e.status===403){clearInterval(poll);E=null;keepE();QZ.length?setup("Ce quiz n'existe plus sur le serveur."):login()}}
 }
 const byName=(a,b)=>(a.last+" "+a.first).localeCompare(b.last+" "+b.first,"fr",{sensitivity:"base"})||a.sid.localeCompare(b.sid);
 const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-function clock(){const el=$("#clk");if(!el||!ST)return;el.textContent=ST.phase==="open"?mmss(ST.ends-(Date.now()+off)):ST.phase==="lobby"?mmss(ST.mins*60000):"Terminé";raf=requestAnimationFrame(clock)}
+function clock(){const el=$("#clk");if(!el||!ST)return;el.textContent=ST.phase==="open"?(ST.ends<=Date.now()+off?"Temps de base écoulé":mmss(ST.ends-(Date.now()+off))):ST.phase==="lobby"?mmss(ST.mins*60000):"Terminé";raf=requestAnimationFrame(clock)}
 let PROJ=false;
 function proj(on){PROJ=on;app.innerHTML="";try{on?document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen():document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(ST)draw()}
 addEventListener("keydown",e=>{if(e.key==="Escape"&&PROJ)proj(false)});
@@ -198,49 +254,179 @@ function draw(){
   if(PROJ)$("#pjmsg").textContent=ST.phase==="lobby"?"Entre ton prénom, ton nom et ton code permanent. Seul, sans documentation ni IA.":ST.phase==="open"?"Quiz en cours. Seul, sans documentation ni IA.":"Quiz terminé. Merci!";
   if(!PROJ&&!$("#lv")){
     let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}
-    app.innerHTML=`${navBar("/evaluation")}<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min <button class="btn line" id="pjgo" style="margin-left:12px">Écran pour la classe</button></span></div>
+    app.innerHTML=`${navBar("/evaluation")}<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min · ${ST.weight} % <button class="btn line" id="pjgo" style="margin-left:12px">Écran pour la classe</button></span></div>
      <div class="live"><div class="panel"><p>Sur ton téléphone ou ton portable, ouvre</p><div class="url">${esc(url)}</div><p>ou scanne ce code QR. Aucun code à taper.</p>${qr?`<div class="qr">${qr}</div>`:""}<p class="note">Quiz <span class="big" style="font-size:inherit;letter-spacing:.1em">${ST.code}</span></p></div>
       <div class="panel"><div class="clock" id="clk"></div><div class="stats" id="stats"></div><div class="acts" id="acts"></div><div id="res"></div></div></div>
-     <div class="panel"><h2>Étudiants</h2><div class="grid" id="grid"></div></div></div>`;
+     <div id="report"></div><div class="panel"><h2>Suivi des remises</h2><p id="flags" class="note" role="status"></p><div class="grid" id="grid"></div></div></div>`;
     cancelAnimationFrame(raf);clock();
   }
   $("#stats").innerHTML=`<span><b>${ST.list.length}</b>entrés</span><span><b>${done}</b>remis</span>${ST.allow?`<span><b>${ST.missing.length}</b>absents</span>`:""}`;
   const A=ST.phase==="lobby"?`<button class="btn pink" data-o="start">Commencer</button><button class="btn line" data-o="cancel">Annuler ce quiz</button>`
    :ST.phase==="open"?`<button class="btn line" data-o="more">+ 1 minute</button><button class="btn" data-o="close">Terminer maintenant</button>`
-   :`<button class="btn pink" data-o="dl">Télécharger les résultats</button><button class="btn line" data-o="wipe">Effacer du serveur</button>`;
-  if($("#acts").dataset.p!==ST.phase){$("#acts").dataset.p=ST.phase;$("#acts").innerHTML=A;
-    $("#res").innerHTML=ST.phase==="closed"?`<p class="note">Télécharge les résultats, puis efface le quiz du serveur. Sinon, il s'efface tout seul 24 h après l'ouverture.</p>`:ST.phase==="lobby"?`<p class="note">Attends que tout le monde soit entré, puis clique sur Commencer. La minuterie part pour tous en même temps.</p>`:"";}
+   :`<button class="btn pink" data-o="dl">Télécharger le CSV</button><button class="btn line" data-o="return">Retour au portail</button><button class="lnk" data-o="wipe">Effacer du serveur</button>`;
+  if(ST.phase==="closed"&&PROJ)$("#acts").replaceChildren();
+  if(!(PROJ&&ST.phase==="closed")&&$("#acts").dataset.p!==ST.phase){$("#acts").dataset.p=ST.phase;$("#acts").innerHTML=A;
+    $("#res").innerHTML=ST.phase==="closed"?`<p class="note">Vérifie les résultats et télécharge une archive avant l’effacement automatique, 24 h après la création de la salle.</p>`:ST.phase==="lobby"?`<p class="note">Attends que tout le monde soit entré, puis clique sur Commencer. La minuterie part pour tous en même temps.</p>`:"";}
+  const moreBtn=app.querySelector('[data-o="more"]');
+  if(moreBtn)moreBtn.disabled=ST.now>ST.ends;
   if($("#pjgo"))$("#pjgo").onclick=()=>proj(true);
-  const g=$("#grid");if(!g)return;const cells=ST.list.slice().sort(byName).map(s=>`<div class="st${s.done?" done":""}"><b>${esc(s.sid)}</b><span>${esc(s.first)} ${esc(s.last)}</span><span>${s.done?"Remis":ST.phase==="lobby"?"Prêt":s.nans+" / "+ST.n}</span>${ST.phase!=="closed"&&!s.done?`<button data-u="${esc(s.sid)}">Débloquer</button>`:""}</div>`)
+  const g=$("#grid");if(!g)return;
+  if(ST.phase==="closed"){
+    if(currentReport&&!$("#report").children.length)dashboard(currentReport,false);
+    if(!currentReport)getReport();
+  }
+  const flag=s=>s.done?(!s.confirmed||s.nans!==ST.n):ST.phase==="open"&&ST.now-s.seen>35000;
+  $("#flags").textContent=ST.list.filter(flag).length+" à vérifier · copie incomplète, clôture automatique ou perte de contact.";
+  const timer=s=>ST.phase==="lobby"?`<select aria-label="Temps supplémentaire pour ${esc(s.sid)}" data-time="${esc(s.sid)}">${[0,25,33,50].map(n=>`<option value="${n}" ${s.extra===n?"selected":""}>${n?"+"+n+" %":"Durée de base"}</option>`).join("")}</select>`:s.extra?`<small>+${s.extra} % · ${Resultats.when(s.ends)}</small>`:"";
+  const cells=ST.list.slice().sort(byName).map(s=>`<div class="st${s.done?" done":""}${flag(s)?" check":""}"><b>${esc(s.sid)}</b><span>${esc(s.first)} ${esc(s.last)}</span><span>${s.done?(s.confirmed?"Remis":"Clôture auto"):""} ${ST.phase==="lobby"?"Prêt":s.nans+" / "+ST.n}</span>${timer(s)}${flag(s)?"<strong>À vérifier</strong>":""}${ST.phase!=="closed"&&!s.done?`<button data-u="${esc(s.sid)}">Débloquer</button>`:""}</div>`)
    .concat((ST.missing||[]).map(c=>`<div class="st miss"><b>${esc(c)}</b><span>Pas entré</span></div>`)).join("");
   if(g.dataset.h!==cells){g.dataset.h=cells;g.innerHTML=cells||`<p class="note">Personne pour l'instant.</p>`}
 }
+app.addEventListener("change",async e=>{
+  if(!e.target.dataset.time)return;
+  try{await op("extra",{sid:e.target.dataset.time,percent:Number(e.target.value)})}
+  catch{alert("Temps non modifié. Vérifie la salle avant de commencer.");$("#grid").dataset.h=""}
+  await tickState();
+});
 app.addEventListener("click",async e=>{
   const u=e.target.dataset.u;if(u){if(confirm("Débloquer le code "+u+" ? L'étudiant pourra se reconnecter sur un autre appareil et garder ses réponses."))await op("unlock",{sid:u});return tickState()}
   const o=e.target.dataset.o;if(!o)return;
   if(o==="start"||o==="more")await op(o);
-  else if(o==="close"){if(confirm("Terminer le quiz pour tout le monde maintenant ?"))await op("close")}
+  else if(o==="close"){if(confirm("Terminer pour tout le monde, y compris les personnes ayant du temps supplémentaire ?"))await op("close")}
   else if(o==="cancel"){if(confirm("Annuler ce quiz et l'effacer du serveur ?")){await op("wipe");E=null;keepE();return setup()}}
-  else if(o==="dl")await results();
-  else if(o==="wipe"){if(!saved&&!confirm("Tu n'as pas encore téléchargé les résultats. Effacer quand même ?"))return;
-    if(saved&&!confirm("Effacer ce quiz et ses résultats du serveur ? Garde bien ton fichier."))return;
+  else if(o==="dl"){const x=await op("export");saveReport(x,"csv");saved=true}
+  else if(o==="return"){
+    if(!confirm("Conserve le code "+ST.code+" pour reprendre la salle avant son expiration. Quitter le bilan ?"))return;
+    clearInterval(poll);cancelAnimationFrame(raf);E=ST=currentReport=reportSession=null;keepE();return setup();
+  }
+  else if(o==="wipe"){if(!saved&&!confirm("Aucun export demandé dans cet onglet. Effacer définitivement toutes les copies ?"))return;
+    if(saved&&!confirm("As-tu vérifié ton fichier ? Effacer définitivement les copies du serveur ?"))return;
     await op("wipe");E=null;keepE();clearInterval(poll);return setup("Quiz effacé du serveur.")}
   tickState();
 });
-const n2=x=>String(Math.round(x*100)/100).replace(".",",");
-async function results(){
-  const X=await op("export"),hdr=["code permanent","prénom","nom",...X.kinds.map((k,i)=>"Q"+(i+1)),"total sur "+X.n,"note sur 2,5","réponses","remis à"];
-  const rows=X.rows.sort(byName).map(r=>[r.sid,r.first,r.last,...r.pts.map(n2),n2(r.total),n2(r.total/X.n*2.5),r.nans,r.at?new Date(r.at).toLocaleTimeString("fr-CA",{hour:"2-digit",minute:"2-digit"}):""]);
-  const miss=X.missing.map(c=>[c,"","",...X.kinds.map(()=>""),"","","0","absent"]);
-  const legend=["","","",...X.kinds,"","","",""];
-  const csv="\ufeff"+[hdr,...rows,...miss,[],legend].map(r=>r.map(c=>/[;"\n]/.test(c)?`"${String(c).replace(/"/g,'""')}"`:c).join(";")).join("\n")+"\n";
-  const d=new Date(X.created),stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  download(`resultats-${X.quiz}-${stamp}.csv`,csv);saved=true;
-  $("#res").innerHTML=`<p class="ok">Fichier téléchargé. Vérifie-le, puis clique sur Effacer du serveur.</p>`;
+let currentReport=null, reportSession=null;
+function download(name,body){
+  const a=document.createElement("a");a.href=URL.createObjectURL(body);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function saveReport(x,format){
+  const stamp=new Date(x.created).toISOString().slice(0,10);
+  const name="geoquizz-"+String(x.code).replace(/[^A-Z]/g,"")+"-"+stamp+"-v"+x.version;
+  const body=format==="xlsx"?Resultats.xlsx(x):new Blob([Resultats.csv(x)],{type:"text/csv;charset=utf-8"});
+  download(name+"."+format,body);
+  if(x===currentReport)saved=true;
+}
+async function getReport(){
+  const session=E;
+  if(reportSession===session)return;
+  reportSession=session;
+  try{
+    const data=await op("export");
+    if(session!==E||data.phase!=="closed")return;
+    currentReport=data;
+    if(!PROJ&&$("#report"))dashboard(data,false);
+  }catch{
+    if($("#report"))$("#report").textContent="Bilan indisponible. Reconnexion…";
+    reportSession=null;
+  }
+}
+const unlockArchive=`<details class="panel"><summary>Consulter une archive chiffrée</summary>
+  <p class="note">Ouverture sur cet appareil uniquement. Le fichier et sa phrase secrète restent dans le navigateur.</p>
+  <input type="file" id="archiveFile" accept=".gqz" aria-label="Archive Geoquizz">
+  <input class="inp" id="readPassword" type="password" autocomplete="off" placeholder="Phrase secrète de l’archive" aria-label="Phrase secrète de l’archive">
+  <button id="readArchive" class="btn line">Ouvrir l’archive</button><span role="status" id="openStatus"></span></details>`;
+function wireArchive(){
+  $("#readArchive").onclick=async()=>{
+    const status=$("#openStatus");
+    try{
+      const x=await Resultats.open($("#archiveFile").files[0],$("#readPassword").value);
+      app.innerHTML='<div class="wrap"><button class="lnk" id="return">← Fermer l’archive</button><div id="report"></div></div>';
+      $("#return").onclick=()=>setup();
+      dashboard(x,true);
+    }catch{
+      if(!$("#openStatus"))return setup("Archive illisible.");
+      status.textContent="Fichier ou phrase secrète incorrecte.";
+    }
+  };
+}
+function dashboard(x,archive){
+  const t=Resultats.summary(x);
+  const percent=n=>n==null?"—":n.toLocaleString("fr-CA")+" %";
+  const val=v=>typeof v==="object"&&v!==null?JSON.stringify(v):String(v??"—");
+  const renderRule=(q,i)=>{
+    const rule=x.rules[i];
+    if(archive)return "";
+    const field=q.type==="qcm"?
+      '<select class="inp fix" aria-label="Bonne réponse">'+q.choices.map((c,j)=>`<option value="${j}" ${j===(typeof rule==="number"?rule:q.ans)?"selected":""}>${esc(c)}</option>`).join("")+'</select>':
+      q.type==="num"?`<input class="inp fix" type="number" step="any" aria-label="Résultat attendu" value="${esc(typeof rule==="number"?rule:q.ans)}">`:"";
+    return `<div class="actions">${field}<label><input type="checkbox" class="omit" ${rule==="omit"?"checked":""}> Retirer du calcul</label></div>`;
+  };
+  const host=$("#report");
+  host.innerHTML=`<div class="panel scorecard">
+    <div class="top"><span class="tag">${archive?"Archive · lecture seule":"Bilan individuel"} · v${esc(x.version)}</span><span>${esc(x.title)}</span></div>
+    <div class="numbers">${[[x.rows.length,"Copies"],[x.rows.length?t.mean+" / "+x.weight:"—","Moyenne"],[x.rows.length?t.median+" / "+x.weight:"—","Médiane"],[t.check,"À vérifier"]].map(([v,l])=>`<div><b>${esc(v)}</b>${l}</div>`).join("")}</div>
+    <p class="note">Les absences sont exclues de la moyenne. Vérifie les copies incomplètes ou fermées automatiquement avant de transférer les notes.</p>
+    <div class="acts"><button id="excel" class="btn pink">Exporter en Excel</button><button id="csv" class="btn line">CSV</button></div>
+    <p class="note">Ces deux fichiers contiennent des renseignements personnels en clair. Range-les dans un espace autorisé.</p>
+    ${archive?"":`<details class="vault"><summary>Archiver les copies et le corrigé</summary>
+      <p>Les données du serveur expirent le ${esc(Resultats.when(x.created+86400000))} (Québec). Conserve l’archive et sa phrase secrète séparément. Une phrase oubliée ne peut pas être récupérée.</p>
+      <input class="inp" type="password" id="pass" autocomplete="new-password" placeholder="Phrase secrète · au moins 12 caractères" aria-label="Phrase secrète">
+      <input class="inp" type="password" id="repeat" autocomplete="new-password" placeholder="Confirmer la phrase" aria-label="Confirmation">
+      <button class="btn" id="seal">Télécharger l’archive chiffrée</button><p id="sealed" role="status"></p></details>`}
+    <h2>Résultats par question</h2>
+    <p class="note">Moyenne sur toutes les copies. Les questions retirées ne comptent plus dans le total.</p>
+    ${t.items.map(({q,score,answered},i)=>{
+      const original=x.questions[i],rule=x.rules[i];
+      const correct=original.type==="qcm"?original.choices[typeof rule==="number"?rule:original.ans]:
+        original.type==="num"?(typeof rule==="number"?rule:original.ans):original.type==="clic"?[original.lat,original.lon].join(", "):original.ville;
+      return `<details class="item"><summary>Q${i+1} · ${esc(q)}<div class="meter"><progress max="100" value="${score||0}"></progress><b>${rule==="omit"?"Retirée":percent(score)}</b></div></summary>
+        <p>${answered} réponse(s) · ${rule==="omit"?"Retirée":"Réponse attendue"} · ${esc(correct)}</p><p class="note">${esc(original.why||"")}</p>${renderRule(original,i)}</details>`;
+    }).join("")}
+    ${archive?"":`<label>Motif de la modification<input id="reason" class="inp" maxlength="240" placeholder="Ex. Deux choix possibles à la question 3"></label>
+      <button class="btn" id="revise">Recalculer les notes</button><span id="change" role="status"></span>`}
+    <details><summary>Historique du barème (${x.history.length})</summary>
+      ${x.history.map(h=>`<p>${esc(Resultats.when(h.at))} · ${esc(h.reason)}</p>`).join("")}</details>
+    <h2>Copies et reçus</h2>
+    ${x.rows.map(r=>`<details class="item"><summary>${esc(r.first)} ${esc(r.last)} · ${esc(r.sid)} · ${esc(r.mark)} / ${esc(x.weight)} ${!r.confirmed||r.nans<x.questions.length?"· À vérifier":""}</summary>
+       <p class="note">${esc(Resultats.when(r.at))} · ${esc(r.receipt||"Ancienne copie")}</p>
+       ${r.order.map((i,j)=>`<p>${j+1}. Q${esc(i+1)} · ${esc(x.questions[i].q)}<br><strong>${esc(val(r.answers[i]))}</strong> · ${r.pts[i]==null?"Retirée":percent(Math.round(r.pts[i]*100))} (initialement ${percent(Math.round(r.original[i]*100))})</p>`).join("")}</details>`).join("")}
+    </div>`;
+  $("#excel").onclick=()=>saveReport(x,"xlsx");$("#csv").onclick=()=>saveReport(x,"csv");
+  if(archive)return;
+  $("#seal").onclick=async()=>{
+    const msg=$("#sealed"),pw=$("#pass").value;
+    if(pw.trim().length<12||pw!==$("#repeat").value){msg.textContent="Entre deux phrases identiques d’au moins 12 caractères.";return}
+    try{
+      const blob=await Resultats.seal(x,pw);
+      await Resultats.open(blob,pw);
+      download("copies-"+x.code+"-v"+x.version+".gqz",blob);
+      saved=true;$("#pass").value=$("#repeat").value="";
+      msg.textContent="Archive vérifiée en mémoire. Vérifie aussi que le fichier a bien été enregistré.";
+    }catch{msg.textContent="Archive non créée. Garde le quiz ouvert et réessaie."}
+  };
+  $("#revise").onclick=async()=>{
+    const msg=$("#change"),reason=$("#reason").value.trim();
+    const rules=[...host.querySelectorAll(".item:has(.omit)")].map((el,i)=>{
+      if(el.querySelector(".omit").checked)return "omit";
+      const input=el.querySelector(".fix");
+      if(!input)return null;
+      const n=input.value===""?NaN:Number(input.value);
+      return n===x.questions[i].ans?null:n;
+    });
+    if(rules.length!==x.questions.length||rules.every(v=>v==="omit")||rules.some(Number.isNaN)||!reason){
+      msg.textContent="Indique un motif, vérifie les valeurs et garde au moins une question.";return;
+    }
+    if(JSON.stringify(rules)===JSON.stringify(x.rules)){msg.textContent="Modifie d’abord une question dans le bilan.";return}
+    if(!confirm("Appliquer ce barème à toutes les copies de cette salle ? Les réponses et le corrigé initial seront conservés."))return;
+    try{
+      const updated=await op("revise",{rules,reason,version:x.version});
+      currentReport=updated;saved=false;
+      if(!PROJ&&$("#report")){dashboard(updated,false);$("#change").textContent="Notes recalculées. Exporte la nouvelle version."}
+    }catch{msg.textContent="Recalcul refusé. Recharge le bilan pour vérifier la dernière version."}
+  };
+}
 (async()=>{
   if(PIN){const r=await post("/api/eval/quizzes",{pin:PIN});if(r.ok)QZ=await r.json()}
-  if(E&&E.code)live();else if(QZ.length)setup();else login();
+  if(E&&E.code&&QZ.length)live();else if(QZ.length)setup();else login();
 })();
 </script></body></html>

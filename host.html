@@ -58,7 +58,7 @@ function gate(msg){
     $("#f").onsubmit=async e=>{e.preventDefault();const pin=credRead();
       const r=await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin})}).catch(()=>null);
       if(!r||!r.ok)return gate("Nom d'utilisateur ou mot de passe refusé.");
-      try{localStorage.setItem("quizPin",pin)}catch(e){}AUTH=true;EQ=await r.json();gate();};
+      try{sessionStorage.setItem("quizPin",pin)}catch(e){}AUTH=true;EQ=await r.json();gate();};
     return;}
   paint(false);
   const t=todayQ(),S=SESSIONQ,ix=S.findIndex(x=>x[1]>=t),cur=ix<0?null:S[ix],now=cur&&cur[1]===t,after=ix<0?null:S[ix+1];

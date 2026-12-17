@@ -23,19 +23,21 @@
 .lnk{background:none;border:0;padding:0;text-decoration:underline;color:var(--muted);font:inherit;align-self:flex-start;cursor:pointer}
 /* Portable : plus grand et plus aéré */
 @media (min-width:1000px) and (min-height:600px){.play{max-width:960px;font-size:1.25rem;gap:20px;padding-top:40px}.play h2{font-size:2.1rem}.dots button{width:46px;height:46px;font-size:1.1rem}.ebar .left{font-size:1.8rem}.opt{padding:.85em 1.1em;font-size:1.3rem}.nav .btn{font-size:1.2rem}}
+.proof{overflow-wrap:anywhere;font-size:.92rem}.proof code{font-size:.85em}#network{padding:10px 14px;color:#683b00;background:#fff1cf;border-radius:10px;font-weight:600;font-size:.92rem}
 </style>
 </head><body>
 <canvas class="bg" id="bg"></canvas>
 <div id="app"></div>
 <script>
 // Quiz noté en classe : code du quiz (lettres, rempli par le QR), prénom, nom et code permanent UQTR (gardés sur le téléphone).
-const app=$("#app"),bg=$("#bg"),LET=["A","B","C","D"];
-let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),pend={},sending=false,invalid=new Map();
+const app=$("#app"),bg=$("#bg"),LET=["A","B","C","D","E","F"];
+let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),sending=false,invalid=new Map();
+try{localStorage.removeItem("quizMoi");localStorage.removeItem("quizEval")}catch{}
 let ME=null,full=false;const QC=(new URLSearchParams(location.search).get("c")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
-try{S=JSON.parse(localStorage.getItem("quizEval")||"null")}catch(e){}
-try{ME=JSON.parse(localStorage.getItem("quizMoi")||"null")}catch(e){}
-const keepMe=()=>{if(S&&S.first&&S.last&&S.sid){ME={first:S.first,last:S.last,sid:S.sid};try{localStorage.setItem("quizMoi",JSON.stringify(ME))}catch(e){}}};
-const keep=()=>{try{S?localStorage.setItem("quizEval",JSON.stringify(S)):localStorage.removeItem("quizEval")}catch(e){}};
+try{S=JSON.parse(sessionStorage.getItem("quizEval")||"null")}catch(e){}
+try{ME=JSON.parse(sessionStorage.getItem("quizMoi")||"null")}catch(e){}
+const keepMe=()=>{if(S&&S.first&&S.last&&S.sid){ME={first:S.first,last:S.last,sid:S.sid};try{sessionStorage.setItem("quizMoi",JSON.stringify(ME))}catch(e){}}};
+const keep=()=>{try{S?sessionStorage.setItem("quizEval",JSON.stringify(S)):sessionStorage.removeItem("quizEval")}catch(e){}};
 const paint=on=>{bg.hidden=!on;if(on)contours(bg,7.7)};
 async function api(op,body){
   const r=await fetch("/api/eval/"+op,{method:"POST",signal:AbortSignal.timeout(12000),body:JSON.stringify({code:S.code,sid:S.sid,tok:S.tok,first:S.first,last:S.last,...body})});
@@ -57,18 +59,18 @@ function gate(msg){
    ${codeRow}${who}
    <p class="hint">Seul, sans documentation ni IA.</p>
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
-  if($("#notme"))$("#notme").onclick=()=>{full=true;ME=null;try{localStorage.removeItem("quizMoi")}catch(e){}if(S){S.first=S.last=S.sid="";S.tok=null;keep()}gate()};
+  if($("#notme"))$("#notme").onclick=()=>{full=true;ME=null;try{sessionStorage.removeItem("quizMoi")}catch(e){}if(S){S.first=S.last=S.sid="";S.tok=null;keep()}gate()};
   $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.toUpperCase().replace(/[\s-]/g,""),first=$("#first").value.trim(),last=$("#last").value.trim();
     if(!first||!last)return keepForm(code,sid,first,last,"Écris ton prénom et ton nom.");
     if(!/^[A-Z0-9]{6,14}$/.test(sid))return keepForm(code,sid,first,last,"Écris ton code permanent : 4 lettres et 8 chiffres, par exemple ABCD12345678.");
     if(code&&!/^[A-Z]{4}$/.test(code))return gate("Lien invalide. Ouvre la page sans code.");
-    S={code,sid,first,last,tok:S&&S.sid===sid?S.tok:null};join();};
+    cur=0;QS=ANS=null;S={code,sid,first,last,tok:S&&S.sid===sid?S.tok:null};join();};
 }
 function keepForm(code,sid,first,last,msg){S={...(S||{}),code,typed:code,sid,first,last};gate(msg)
 }
 function stop(){clearInterval(poll);poll=null;cancelAnimationFrame(timer)}
 async function join(){
-  try{const r=await api("join",{});S.tok=r.tok;if(r.code)S.code=r.code;keep();keepMe();got(r)}
+  try{const r=await api("join",{});S.tok=r.tok;R=null;if(r.code)S.code=r.code;keep();keepMe();got(r)}
   catch(e){if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate(QC?"Ce quiz n'existe plus. Scanne le code QR affiché maintenant.":"Aucun quiz n'est ouvert pour l'instant. Attends que le prof le lance, puis clique sur Entrer.")}gate(esc(e.message))}
 }
 async function refresh(full){
@@ -78,19 +80,25 @@ async function refresh(full){
 }
 function got(r){
   if(sending)return;
-  R=r;off=r.now-Date.now();
+  if(R?.done||r.now<(R?.now||0))return;R=r;off=r.now-Date.now();
   if(r.done||r.phase==="closed")return fin();
   if(r.phase==="lobby"){wait();if(!poll)poll=setInterval(()=>refresh(true),2000);return}
-  if(r.qs){QS=r.qs;ANS=r.ans;invalid.clear();stop();mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
+  if(r.qs){QS=r.qs;ANS=r.ans;invalid.clear();stop();restore(r);mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
   else if(!QS)refresh(true);
 }
 function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${R.n} questions.</p></div></div>`}
 function fin(){
   stop();paint(true);
-  const lost=ANS && ANS.filter(a=>a!=null).length!==R.nans;
+  const lost=!R.confirmed&&(Object.keys(pending).length>0 || (ANS && ANS.filter(a=>a!=null).length!==R.nans));
+  pending={};remember();
+  const receipt=R.receipt?'<p class="proof">Reçu du '+esc(new Date(R.at).toLocaleString("fr-CA",{timeZone:"America/Toronto"}))+' (Québec)<br><code>'+esc(R.receipt)+'</code></p><button id="receipt" class="btn line">Télécharger le reçu</button>':"";
   const title=lost?"Remise à vérifier":R.confirmed?"Quiz remis":"Quiz remis à la clôture";
-  const note=lost?"Le nombre enregistré diffère de ta copie. Préviens le prof avant de quitter.":R.confirmed?"Tes réponses sont enregistrées.":"Seules les réponses reçues à temps ont été conservées.";
-  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">${title}</div><p>${R.nans} sur ${R.n} · ${note}</p><button class="lnk" id="next" style="align-self:center">Faire un autre quiz</button></div></div>`;
+  const note=lost?"Certaines réponses sont à vérifier. Préviens le prof avant de quitter.":R.confirmed?"Tes réponses sont enregistrées.":"Seules les réponses reçues à temps ont été conservées.";
+  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">${title}</div><p>${R.nans} sur ${R.n} · ${note}</p>${receipt}<button class="lnk" id="next" style="align-self:center">Faire un autre quiz</button></div></div>`;
+  if($("#receipt"))$("#receipt").onclick=()=>{
+    const text=[R.title,"Salle "+S.code,title,new Date(R.at).toISOString(),R.nans+" / "+R.n+" réponses",R.receipt].join("\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));a.download="recu-"+S.code+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
   $("#next").onclick=()=>{S={first:S.first,last:S.last,sid:S.sid};keep();history.replaceState(null,"","/e");location.reload()};
 }
 const left=()=>R.ends-(Date.now()+off);
@@ -110,11 +118,11 @@ function show(i){
   if(q.type==="clic")body=`<div class="fig">${figure(q)}</div><p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
   else if(q.opts)body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${esc(o)}</span></button>`).join("")}</div>`;
   else body=`<div class="numrow"><label for="rep">${q.prefix?esc(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off" value="${a!=null?esc(String(a).replace(".",",")):""}"><span>${q.unit?esc(q.unit):""}</span></div>`;
-  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}
+  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}<p id="network" role="status" hidden></p>
    <span class="tag">${esc(q.kind)} · ${i+1} sur ${QS.length}</span><h2>${esc(q.q)}</h2>${body}<p class="saved" id="sv">${a!=null?"Réponse enregistrée":""}</p>
    <div class="nav"><button class="btn line" id="pv" ${i===0?"disabled":""}>Précédente</button>${i<QS.length-1?`<button class="btn" id="nx">Suivante</button>`:`<button class="btn pink" id="rm">Remettre</button>`}</div>
    <div id="cf"></div><p style="text-align:center"><button class="lnk" id="rm2">Remettre mon quiz maintenant</button></p></div>`;
-  clock();
+  indicate();clock();
   if(q.type==="clic"){
     const svg=$("#map");svg.classList.add("live");
     if(a)mark(dot(a.lat,a.lon,"pick",null,1.25));
@@ -131,20 +139,74 @@ function show(i){
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{flush();show(+b.dataset.go)});
 }
 function flush(){const inp=$("#rep");if(inp&&document.activeElement===inp)inp.onchange()}
-async function save(i,v){
-  if(sending)return;
-  if(v===undefined){$("#cf").replaceChildren();invalid.set(i,$("#rep").value);$("#sv").textContent="Écris un nombre.";$("#sv").style.color="var(--bad)";return}
-  $("#cf").replaceChildren();
-  invalid.delete(i);ANS[i]=v;const sv=$("#sv");if(sv){sv.style.color="";sv.textContent="Enregistrement…"}
-  const d=app.querySelector(`[data-go="${i}"]`);if(d)d.classList.toggle("ok",v!=null);
-  const n=(pend[i]||0)+1;pend[i]=n;
-  for(let t=0;t<4;t++){
-    if(sending||pend[i]!==n||R.done)return;
-    try{const r=await api("answer",{qi:i,v});if(sending||R.done)return;R.ends=r.ends;off=r.now-Date.now();if(pend[i]===n&&cur===i&&$("#sv"))$("#sv").textContent=v==null?"":"Réponse enregistrée";if(r.done||r.phase==="closed"){R=r;fin()}return}
-    catch(e){if(e.status===401)return gate("Reconnecte-toi avec ton code.");await new Promise(ok=>setTimeout(ok,800*(t+1)))}
-  }
-  if(pend[i]===n&&cur===i&&$("#sv")){$("#sv").textContent="Pas de réseau. Réessaie.";$("#sv").style.color="var(--bad)"}
+// Seules les valeurs en attente restent dans cet onglet. Pas d'énoncé ni de corrigé.
+const queueKey=()=>"reponses-"+S.code+"-"+S.tok;
+let pending={},seq=[],retrying=false,localOK=true;
+function remember(){
+  try{
+    if(Object.keys(pending).length)sessionStorage.setItem(queueKey(),JSON.stringify(pending));
+    else sessionStorage.removeItem(queueKey());
+  }catch{localOK=false}
+  indicate();
 }
+function indicate(){
+  const p=$("#network");
+  if(!p)return;
+  const count=Object.keys(pending).length;
+  p.hidden=!count&&navigator.onLine;
+  p.textContent=count ? count+" réponse(s) en attente · "+(localOK?"Synchronisation automatique avant la clôture.":"Garde cet onglet ouvert.") :
+    "Hors ligne · Garde cette page ouverte.";
+  if(pending[cur] && $("#sv"))$("#sv").textContent="En attente du serveur";
+}
+function restore(r){
+  seq=r.seq||r.ans.map(()=>0);
+  try{pending=JSON.parse(sessionStorage.getItem(queueKey())||"{}")}catch{pending={}}
+  for(const [i,entry] of Object.entries(pending)){
+    if(!entry||entry.seq<=seq[i]||i>=ANS.length)delete pending[i];
+    else{ANS[i]=entry.v;seq[i]=entry.seq}
+  }
+  remember();sync();
+}
+function save(i,v){
+  if(sending||R.done)return;
+  $("#cf").replaceChildren();
+  if(v===undefined){invalid.set(i,$("#rep").value);$("#sv").textContent="Écris un nombre.";return}
+  invalid.delete(i);ANS[i]=v;
+  const d=app.querySelector('[data-go="'+i+'"]');
+  if(d)d.classList.toggle("ok",v!=null);
+  pending[i]={seq:++seq[i],v};
+  remember();sync();
+}
+async function sync(){
+  if(retrying||sending||!S||!R||R.done||!navigator.onLine||!QS)return;
+  retrying=true;
+  try{
+    for(const [k,entry] of Object.entries(pending)){
+      if(sending||R.done||entry!==pending[k])continue;
+      const i=Number(k);
+      try{
+        const r=await api("answer",{qi:i,...entry});
+        if(sending||R.done)return;
+        if(r.done||r.phase==="closed"){R=r;return fin()}
+        R.ends=r.ends;off=r.now-Date.now();
+        if(pending[i]===entry){
+          delete pending[i];remember();
+          if(i===cur&&$("#sv"))$("#sv").textContent=entry.v==null?"":"Réponse enregistrée";
+        }
+      }catch(e){
+        if(e.status===401)return gate("Reconnecte-toi avec ton code.");
+        if(e.status===409&&pending[i]===entry){
+          delete pending[i];remember();await refresh(true);
+        }
+        break;
+      }
+    }
+  }finally{retrying=false}
+}
+addEventListener("online",()=>{indicate();sync()});
+addEventListener("offline",indicate);
+setInterval(()=>{if(Object.keys(pending).length&&$("#network"))sync()},2000);
+
 function ask(){
   flush();
   if(invalid.size){

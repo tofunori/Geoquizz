@@ -8,13 +8,19 @@ Préparer un jeu en direct pour GEO1118 depuis la conversation, le relire et le 
 
 ChatGPT lit la pièce jointe dans la conversation. Le connecteur reçoit les champs des questions et les conserve sur le Worker. Aucune clé API OpenAI à installer sur le site. Ne pas joindre de listes d'étudiants. Relire les énoncés, résultats de calcul et coordonnées avant publication.
 
+## Créer une évaluation privée
+
+> Prépare un nouveau questionnaire privé pour une évaluation individuelle de GEO1118 avec creer_evaluation_privee. Rédige huit questions sur les échelles de carte à partir de mes notes, avec corrigé et explications. Ne publie rien dans les jeux en direct.
+
+Retrouve le questionnaire sous **Questionnaires privés et essai** dans le [portail prof](https://quiz-carto.tofunori.workers.dev/evaluation). Vérifie le barème et les questions avant de lancer la salle. [Guide des évaluations](evaluations.md)
+
 ## Plan de réalisation et critères de validation
 
 | Étape | Réalisation | Critère |
 | --- | --- | --- |
 | 1. Isoler les données | Dans live.js, réserver LIVE-BANK-v1 dans la liaison ROOM. Séparer le brouillon, sa fiche, la copie publiée et sa fiche. | Aucun jeu personnel dans les évaluations. Aucun brouillon dans le catalogue public. |
 | 2. Autoriser le prof | Dans oauth.js, utiliser le fournisseur OAuth Cloudflare, une liaison KV dédiée, une URL de retour exacte, le consentement du prof et PKCE S256. | Le serveur refuse les appels anonymes et les redirections non autorisées. Le mot de passe reste sur le site. |
-| 3. Décrire les outils | Dans connector.js, déclarer les six outils avec le SDK MCP et valider les données avec Zod. | Rejeter un quiz invalide en entier. Permettre de copier une carte intégrée sans transmettre de code à exécuter. |
+| 3. Décrire les outils | Dans connector.js, déclarer les sept outils avec le SDK MCP et valider les données avec Zod. | Rejeter un quiz invalide en entier. Permettre de copier une carte intégrée sans transmettre de code à exécuter. |
 | 4. Réviser | Dans preview.html, présenter les questions une à une, révéler les réponses à la demande et modifier les textes. | Enregistrer crée une nouvelle révision. Une modification concurrente impose une relecture. |
 | 5. Publier | Publier la révision choisie par transaction. Ajouter les jeux publiés au catalogue et au corrigé. | Une édition ultérieure reste privée jusqu'à sa publication. Le lien vers /host sélectionne le jeu, le prof lance la salle. |
 | 6. Jouer | Dans worker.js, copier la version publiée dans la partie et conserver le moteur de correction existant. | La partie continue avec les mêmes questions après une republication. Le téléphone reçoit le corrigé après la révélation. |
@@ -24,6 +30,7 @@ ChatGPT lit la pièce jointe dans la conversation. Le connecteur reçoit les cha
 
 | Outil | Entrées et effet |
 | --- | --- |
+| creer_evaluation_privee | Même contenu que creer_quiz. Dépose un nouveau questionnaire privé, sans accès aux copies, aux notes ou aux évaluations existantes. |
 | lister_quiz | Aucun argument. Retourne le catalogue intégré et les titres, identifiants et révisions personnels. |
 | lire_quiz | id. Retourne les questions et le corrigé, ainsi que source pour les modifications. |
 | creer_quiz | title, desc facultatif, questions. Crée un identifiant et la révision 1, privés. |

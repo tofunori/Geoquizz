@@ -20,7 +20,7 @@ async function consent(req, env, pinOk, callback) {
       <meta name="viewport" content="width=device-width,initial-scale=1"><title>Connexion à Geoquizz</title>
       <style>body{font:17px/1.5 system-ui;color:#163833;background:#f2f6f3;margin:8vh auto;padding:18px;max-width:430px}form{padding:26px;background:white;border-radius:20px}h1{font-size:25px;margin:0}label,input{display:block}input,button{font:inherit;padding:10px;border:1px solid #849792;border-radius:9px}input{box-sizing:border-box;width:100%;margin:5px 0 18px}button{background:#155747;color:white}button+button{background:white;color:#155747}</style>
       <form method="post" action="/authorize"><h1>Relier Geoquizz à ChatGPT</h1>
-      <p>ChatGPT pourra lire les corrigés des jeux en direct, créer et modifier tes brouillons et publier tes quiz. Les évaluations notées et les résultats des équipes restent privés.</p>
+      <p>ChatGPT pourra lire les corrigés des jeux en direct, créer et modifier tes brouillons et publier tes quiz. Il pourra aussi déposer un nouveau questionnaire privé pour évaluation. Il ne peut ni consulter ta banque d’évaluations ni lire les copies ou les notes.</p>
       <p>Retour vers <strong>chatgpt.com</strong></p>
       <input type="hidden" name="handle" value="${escape(handle)}">
       <label>Nom du prof<input name="user" autocomplete="username" required></label>

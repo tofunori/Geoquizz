@@ -44,7 +44,7 @@ async function rpc(method,params={}){
   return r.result;
 }
 await rpc("initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"test",version:"1"}});
-assert.equal((await rpc("tools/list")).tools.length,6);
+assert.equal((await rpc("tools/list")).tools.length,7);
 const uri=(await rpc("resources/list")).resources[0].uri;
 assert.match((await rpc("resources/read",{uri})).contents[0].text,/ui\/initialize/);
 async function tool(name,args={},fail=false){
@@ -63,6 +63,14 @@ const data={title:"Test Geoquizz",questions:[q,
   {type:"reference",quiz:"projections",numero:1}]};
 for(const bad of [{...q,ans:4},{...q,choices:["A","a","B","C"]},{...data.questions[2],max:10},{...q,fig:"html"},{type:"reference",quiz:"essai",numero:1}])
   await tool("creer_quiz",{...data,questions:[bad]},true);
+const privateQuiz=await tool("creer_evaluation_privee",{...data,title:"Évaluation de pratique"});
+assert.match(privateQuiz.quiz,/^pr[a-f0-9]{18}$/);
+assert(!privateQuiz.questions);
+await tool("lire_quiz",{id:privateQuiz.quiz},true);
+await tool("publier_quiz",{id:privateQuiz.quiz,revision:1},true);
+assert(!(await json(await fetch(base+"/api/quizzes"))).some(z=>z.id===privateQuiz.quiz));
+assert((await json(await post("/api/eval/quizzes",{pin:"prof:test"}))).some(z=>z.id===privateQuiz.quiz));
+console.log("Dépôt MCP privé isolé du catalogue en direct OK");
 const {id,revision}=await tool("creer_quiz",data);
 const catalog=()=>fetch(base+"/api/quizzes").then(json);
 assert(!(await catalog()).some(z=>z.id===id));

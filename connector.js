@@ -56,7 +56,7 @@ export async function serveMcp(req, env, { builtins, climate, assetsOf }) {
   if (req.headers.has("Origin") && req.headers.get("Origin") !== origin)
     return new Response("Origine refusée", { status: 403 });
   if (req.method !== "POST") return new Response(null, {status:405, headers:{Allow:"POST"}});
-  const server = new McpServer({ name: "geoquizz", version: "1.0.0" });
+  const server = new McpServer({ name: "geoquizz", version: "1.1.0" });
   const form = { title, desc: text(160).optional(), questions: z.array(questionSchema(climate)).min(1).max(30) };
   const read = async key => {
     if (Object.hasOwn(builtins, key)) {
@@ -78,7 +78,7 @@ export async function serveMcp(req, env, { builtins, climate, assetsOf }) {
       description, inputSchema: z.strictObject(shape),
       annotations:{readOnlyHint:readOnly, destructiveHint:["publier_quiz","modifier_quiz"].includes(name),
         openWorldHint:false, idempotentHint:readOnly || name==="publier_quiz"},
-      _meta:{securitySchemes:schemes, ...(name==="lister_quiz" ? {} :
+      _meta:{securitySchemes:schemes, ...(["lister_quiz","creer_evaluation_privee"].includes(name) ? {} :
         {ui:{resourceUri:widget}, "openai/outputTemplate":widget})}
     }, async args => {
       try {
@@ -110,6 +110,18 @@ export async function serveMcp(req, env, { builtins, climate, assetsOf }) {
   });
   tool("publier_quiz","Après accord explicite du prof, rend cette version jouable dans /host. Titre et description deviennent publics. Ne démarre aucune partie.",
     {id,revision},a=>live(env,"publish",a));
+  // Dépôt uniquement. Aucun accès MCP à la banque privée, aux salles ou aux copies.
+  tool("creer_evaluation_privee",
+    "Crée un nouveau questionnaire privé pour une évaluation individuelle dans le portail prof. Ne le publie pas, ne lance aucune salle et ne lit ni évaluations existantes ni copies. Ne fournis aucun renseignement étudiant.",
+    form,async source=>{
+      const {title,questions}=compile(source,builtins,assetsOf);
+      const quiz="pr"+crypto.randomUUID().replaceAll("-","").slice(0,18);
+      const store=env.ROOM.get(env.ROOM.idFromName("QBANK"));
+      const response=await store.fetch("https://qbank/set",{method:"POST",
+        body:JSON.stringify({quiz,v:{title,questions,at:Date.now()},createOnly:true})});
+      if(!response.ok) throw new Error("Échec de la création du brouillon.");
+      return {quiz,title,n:questions.length,portail:origin+"/evaluation",statut:"Privé · à vérifier avant de lancer"};
+    });
   const transport = new WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
   await server.connect(transport);
   try { return await transport.handleRequest(req); }
