@@ -57,7 +57,7 @@ function render(){
   if(ST.phase==="question")return m.answered?wait("Réponse envoyée","Regarde l'écran en avant."):question();
   if(ST.phase==="reveal")return reveal();
   const rk=ST.players.findIndex(p=>p.pid===pid)+1;
-  app.innerHTML=`<div class="play">${head()}<div class="center"><span class="tag">${ST.phase==="final"?"Résultat final":"Classement"}</span><div class="rank">${ord(rk)}</div><p>sur ${ST.players.length} équipes, avec ${fr(m.score)} points</p>${ST.phase==="final"?`<button class="btn line" id="lv" style="margin-top:28px">Rejoindre une autre partie</button>`:""}</div></div>`;
+  app.innerHTML=`<div class="play">${head()}<div class="center"><span class="tag">${ST.phase==="final"?"Résultat final":"Classement"}</span>${ST.phase==="final"?fox(rk<=3?"jump":"idle"):""}<div class="rank">${ord(rk)}</div><p>sur ${ST.players.length} équipes, avec ${fr(m.score)} points</p>${ST.phase==="final"?`<button class="btn line" id="lv" style="margin-top:28px">Rejoindre une autre partie</button>`:""}</div></div>`;
   if(ST.phase==="final")$("#lv").onclick=leave;
 }
 // Messages après chaque question : une banque commune, plus des messages propres au quiz du jour.
@@ -80,7 +80,7 @@ function msg(k){
   for(let i=L.length-1;i>0;i--){h^=h<<13;h^=h>>>17;h^=h<<5;h>>>=0;const j=h%(i+1);[L[i],L[j]]=[L[j],L[i]]}
   return L[ST.qi%L.length];
 }
-function wait(t,s){app.innerHTML=`<div class="play">${head()}<div class="center"><div class="pulse"></div><div class="disp">${t}</div><p>${s}</p></div></div>`}
+function wait(t,s){app.innerHTML=`<div class="play">${head()}<div class="center">${fox()}<div class="pulse"></div><div class="disp">${t}</div><p>${s}</p></div></div>`}
 
 function question(){
   const q=ST.q; pick=null; let body="";
@@ -96,6 +96,7 @@ function question(){
     if(q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));
     app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>conn.send({t:"answer",v:q.opts[+b.dataset.i]}));
   } else $("#f").onsubmit=e=>{e.preventDefault();const v=parseFloat($("#rep").value.replace(/[\s\u00a0\u202f]/g,"").replace(",","."));if(!isNaN(v))conn.send({t:"answer",v})};
+  enableZoom();
   tick();
 }
 function tick(){
@@ -107,8 +108,9 @@ function reveal(){
   const m=me(),q=ST.q,sol=ST.sol,l=m.last,good=l&&l.p>=0.5;
   const titre=msg(!l?"none":l.p===1?"good":l.p>0?"near":"bad");
   const det=q.type==="clic"?(l?`Ton repère est à ${dkm(l.d)} du lieu.`:""):`Bonne réponse : ${esc(solText(q,sol))}`;
-  app.innerHTML=`<div class="play">${head()}<div class="res ${good?"good":"bad"}"><span class="tag">${esc(q.kind)}</span><div class="disp">${titre}</div><div class="disp num" style="font-size:1.6rem">+ ${fr(l?l.pts:0)} points</div>${l&&l.bonus?`<p class="bonus">Précision ${fr(l.base)} + rapidité ${fr(l.bonus)}</p>`:""}<p>${det}</p></div>
+  app.innerHTML=`<div class="play">${head()}<div class="res ${good?"good":"bad"}"><span class="tag">${esc(q.kind)}</span><div class="reaction">${fox(good?"jump":"think")}<div class="disp">${titre}</div></div><div class="disp num" style="font-size:1.6rem">+ ${fr(l?l.pts:0)} points</div>${l&&l.bonus?`<p class="bonus">Précision ${fr(l.base)} + rapidité ${fr(l.bonus)}</p>`:""}<p>${det}</p></div>
    ${q.type==="clic"?`<div class="fig">${figure(q)}</div>`:""}<p>${esc(sol.why)}</p></div>`;
+  enableZoom();
   if(q.type==="clic"){if(l){mark(arc(l.v,sol));mark(dot(l.v.lat,l.v.lon,"pick",null,1.25));}mark(target(sol.lat,sol.lon));}
 }
 const qc=(new URLSearchParams(location.search).get("c")||"").toUpperCase();

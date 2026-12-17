@@ -1,3 +1,4 @@
+try{localStorage.removeItem("quizPin")}catch{}
 const COLORS=["#c8105c","#1f6f9c","#1f8a5b","#d98a00","#6a3fb5","#d2491f","#0f8f95","#e0559b","#243b6b","#6f9a1b","#8a5a2b","#55636e"];
 const MOIS=["J","F","M","A","M","J","J","A","S","O","N","D"];
 const fr=(n,d=0)=>Number(n).toLocaleString("fr-CA",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -100,12 +101,12 @@ const arc=(a,b)=>!CUR.stream?`<path class="link" d="M${XY(a.lat,a.lon).join(",")
 function pickAt(svg,e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());const r=CUR.invert([p.x,p.y]);return r&&isFinite(r[0])&&isFinite(r[1])?{lon:r[0],lat:r[1]}:null}
 
 function climSvg(c){
-  const W=800,H=420,L=58,R=58,T=30,B=42,pw=W-L-R,ph=H-T-B,PM=180,T0=-30,T1=30;
+  const W=800,H=420,L=62,R=62,T=52,B=42,pw=W-L-R,ph=H-T-B,PM=180,T0=-30,T1=30;
   const yp=v=>T+ph-(v/PM)*ph,yt=v=>T+ph-((v-T0)/(T1-T0))*ph,bw=pw/12;
   let s=`<svg class="clim" viewBox="0 0 ${W} ${H}" role="img" aria-label="Climatogramme">`;
   for(let k=0;k<=6;k++){const y=T+ph-k*ph/6;
     s+=`<line class="cl-ax" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text class="cl-tx cl-p" x="${L-8}" y="${y+5}" text-anchor="end">${k*30}</text><text class="cl-tx cl-tc" x="${W-R+8}" y="${y+5}">${T0+k*10}</text>`;}
-  s+=`<line class="cl-zero" x1="${L}" x2="${W-R}" y1="${yt(0)}" y2="${yt(0)}"/><text class="cl-tx cl-p" x="${L-8}" y="16" text-anchor="end">mm</text><text class="cl-tx cl-tc" x="${W-R+8}" y="16">°C</text>`;
+  s+=`<line class="cl-zero" x1="${L}" x2="${W-R}" y1="${yt(0)}" y2="${yt(0)}"/><text class="cl-tx cl-p" x="${L-8}" y="23" text-anchor="end">mm</text><text class="cl-tx cl-tc" x="${W-R+8}" y="23">°C</text>`;
   c.p.forEach((v,i)=>{s+=`<rect class="cl-bar" x="${L+i*bw+bw*0.16}" y="${yp(v)}" width="${bw*0.68}" height="${T+ph-yp(v)}" rx="2"/><text class="cl-tx" x="${L+i*bw+bw/2}" y="${H-14}" text-anchor="middle">${MOIS[i]}</text>`;});
   s+=`<polyline class="cl-t" points="${c.t.map((v,i)=>(L+i*bw+bw/2)+","+yt(v)).join(" ")}"/>`;
   c.t.forEach((v,i)=>{s+=`<circle class="cl-dot" cx="${L+i*bw+bw/2}" cy="${yt(v)}" r="5"/>`;});
@@ -267,12 +268,12 @@ function connect(params,onmsg,onstatus){
 }
 
 // Entrée du prof : nom d'utilisateur + mot de passe, gardés ensemble dans ce navigateur (« nom:mot de passe »).
-function credForm(){let c="";try{c=localStorage.getItem("quizPin")||""}catch(e){}const i=c.indexOf(":"),u=i>0?c.slice(0,i):"",p=i>0?c.slice(i+1):"";
+function credForm(){let c="";try{c=sessionStorage.getItem("quizPin")||""}catch(e){}const i=c.indexOf(":"),u=i>0?c.slice(0,i):"",p=i>0?c.slice(i+1):"";
   return `<input class="inp" id="user" placeholder="Nom d'utilisateur" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u)}"><input class="inp" id="pin" type="password" placeholder="Mot de passe" autocomplete="current-password" value="${esc(p)}">`}
 function credRead(){return document.getElementById("user").value.trim()+":"+document.getElementById("pin").value.trim()}
-function credGet(){try{return localStorage.getItem("quizPin")||""}catch(e){return ""}}
+function credGet(){try{return sessionStorage.getItem("quizPin")||""}catch(e){return ""}}
 async function credOk(){const c=credGet();if(c.indexOf(":")<1)return false;try{return (await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin:c})})).ok}catch(e){return false}}
-function credOut(){try{localStorage.removeItem("quizPin")}catch(e){}location.reload()}
+function credOut(){try{sessionStorage.removeItem("quizPin");sessionStorage.removeItem("quizEvalHost");sessionStorage.removeItem("evalAllow")}catch(e){}location.reload()}
 
 const SESSIONQ=[
  ["quiz1","2027-01-19",2,1,"Pourquoi on fait des cartes"],
@@ -293,4 +294,43 @@ const HOUSE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 function navBar(cur){
   const L=[["/host",HOUSE+"Accueil"],["/evaluation","Quiz notés"],["/corrige","Corrigé"],["/e","Page des étudiants"]];
   return `<nav class="nav"><a class="nb" href="/host">Geo<span>quizz</span></a><div class="nl">${L.map(([h,t])=>`<a href="${h}"${h===cur?' class="on"':""}${h==="/e"?' target="_blank"':""}>${t}</a>`).join("")}</div><a href="#" class="nout" onclick="credOut();return false">Se déconnecter</a></nav>`;
+}
+
+// Réutiliser le SVG interactif conserve ses événements et les coordonnées du repère.
+function enableZoom(){
+  const fig=document.querySelector(".play .fig"), svg=fig?.querySelector("svg");
+  if(!svg||fig.closest(".viewer"))return;
+  const viewer=document.createElement("div");
+  viewer.className="viewer";
+  fig.replaceWith(viewer);
+  viewer.innerHTML='<div class="viewport"></div><button type="button" class="enlarge" aria-label="Agrandir la figure">⤢ Agrandir</button>';
+  const viewport=viewer.firstChild,open=viewer.lastChild;
+  viewport.append(fig);
+  open.onclick=()=>{
+    const modal=document.createElement("dialog");
+    modal.className="zoom";
+    modal.setAttribute("aria-label","Figure agrandie");
+    modal.innerHTML='<div class="tools"><button type="button" aria-label="Réduire">−</button><output></output><button type="button" aria-label="Agrandir davantage">+</button><button type="button">Terminé</button></div><div class="viewport"></div><p>Fais glisser la figure pour explorer les détails.</p>';
+    viewer.append(modal);
+    const area=modal.querySelector(".viewport"),[minus,plus,done]=modal.querySelectorAll("button");
+    area.append(fig);
+    modal.onclose=()=>{fig.style.removeProperty("width");viewport.append(fig);modal.remove();open.focus({preventScroll:true})};
+    done.onclick=()=>modal.close();
+    modal.showModal();
+    let level=1;
+    function scale(k){
+      const x=(area.scrollLeft+area.clientWidth/2)/area.scrollWidth;
+      const y=area.scrollHeight>area.clientHeight?(area.scrollTop+area.clientHeight/2)/area.scrollHeight:.5;
+      level=Math.min(5,Math.max(1,k));fig.style.width=level*100+"%";
+      area.scrollLeft=x*area.scrollWidth-area.clientWidth/2;
+      area.scrollTop=y*area.scrollHeight-area.clientHeight/2;
+      minus.disabled=level===1;plus.disabled=level===5;
+      modal.querySelector("output").textContent=level*100+" %";
+    }
+    minus.onclick=()=>scale(level-1);plus.onclick=()=>scale(level+1);
+    scale(innerWidth<650?3:2);
+  };
+}
+function fox(pose="idle"){
+  return '<span aria-hidden="true" class="fox '+pose+'"></span>';
 }

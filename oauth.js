@@ -1,0 +1,67 @@
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import { serveMcp } from "./connector.js";
+
+const scope = ["quiz"];
+const escape = value => String(value).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const refused = () => new Response("Autorisation refusée. Relance la connexion depuis ChatGPT.", {status:403});
+
+async function consent(req, env, pinOk, callback) {
+  const oauth = env.OAUTH_PROVIDER;
+  try {
+    if (req.method === "GET") {
+      const auth = await oauth.parseAuthRequest(req);
+      if (auth.redirectUri !== callback || auth.codeChallengeMethod !== "S256" || !auth.codeChallenge) return refused();
+      const { handle, headers } = await oauth.beginConsent(auth);
+      headers.set("Content-Type", "text/html; charset=utf-8");
+      headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self' https://chatgpt.com; base-uri 'none'");
+      headers.set("Referrer-Policy","strict-origin");
+      headers.set("Cache-Control","no-store");
+      return new Response(`<!doctype html><html lang="fr"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1"><title>Connexion à Geoquizz</title>
+      <style>body{font:17px/1.5 system-ui;color:#163833;background:#f2f6f3;margin:8vh auto;padding:18px;max-width:430px}form{padding:26px;background:white;border-radius:20px}h1{font-size:25px;margin:0}label,input{display:block}input,button{font:inherit;padding:10px;border:1px solid #849792;border-radius:9px}input{box-sizing:border-box;width:100%;margin:5px 0 18px}button{background:#155747;color:white}button+button{background:white;color:#155747}</style>
+      <form method="post" action="/authorize"><h1>Relier Geoquizz à ChatGPT</h1>
+      <p>ChatGPT pourra lire les corrigés des jeux en direct, créer et modifier tes brouillons et publier tes quiz. Il pourra aussi déposer un nouveau questionnaire privé pour évaluation. Les copies, les identités et les notes restent hors du connecteur.</p>
+      <label style="margin-bottom:18px"><input style="display:inline;width:auto" type="checkbox" name="assessments" value="yes"> <b>Gérer les évaluations privées</b><br>J’autorise ChatGPT à lire mes questions, les corrigés et leur historique, à analyser et modifier mes questionnaires et à rétablir une version antérieure.</label>
+      <p>Retour vers <strong>chatgpt.com</strong></p>
+      <input type="hidden" name="handle" value="${escape(handle)}">
+      <label>Nom du prof<input name="user" autocomplete="username" required></label>
+      <label>Mot de passe<input type="password" name="pin" autocomplete="current-password" required></label>
+      <button name="choice" value="allow">Autoriser</button>
+      <button name="choice" value="deny" formnovalidate>Refuser</button></form></html>`, { headers });
+    }
+    if (req.method !== "POST" || req.headers.get("Origin") !== new URL(req.url).origin) return refused();
+    const fields = await req.formData();
+    const handle = fields.get("handle");
+    if (fields.get("choice") === "deny") {
+      const {headers} = await oauth.denyConsent(req,handle);
+      return new Response(null,{status:303,headers});
+    }
+    if (fields.get("choice") !== "allow" || !pinOk(env, fields.get("user") + ":" + fields.get("pin"))) return refused();
+    const {request,headers} = await oauth.approveConsent(req,handle,{scope});
+    if (request.redirectUri !== callback) return refused();
+    const {redirectTo} = await oauth.completeAuthorization({request,userId:"prof",scope,metadata:{},props:{role:"prof",assessments:fields.get("assessments")==="yes"}});
+    headers.set("Location",redirectTo);
+    return new Response(null,{status:303,headers});
+  } catch { return refused(); }
+}
+
+export function plugin(req, env, ctx, config) {
+  const origin = env.MCP_ORIGIN || "https://quiz-carto.tofunori.workers.dev";
+  const callback = env.MCP_CALLBACK || "https://chatgpt.com/connector_platform_oauth_redirect";
+  if (!env.OAUTH_KV || new URL(req.url).origin !== origin ||
+      !/^https:\/\/chatgpt\.com\/(connector_platform_oauth_redirect|connector\/oauth\/[\w-]+)$/.test(callback))
+    return new Response("Connecteur non configuré", {status:503});
+  const provider = new OAuthProvider({
+    apiRoute:"/mcp", apiHandler:{fetch:(r,e,ctx)=>serveMcp(r,e,{...config,canAssess:ctx.props?.role==="prof" && ctx.props?.assessments===true})},
+    defaultHandler:{fetch:(r,e)=>new URL(r.url).pathname === "/authorize" ? consent(r,e,config.pinOk,callback) : new Response(null,{status:404})},
+    authorizeEndpoint:"/authorize",tokenEndpoint:"/token",clientRegistrationEndpoint:"/register",
+    clientRegistrationCallback:({clientMetadata:m})=>{
+      if (!Array.isArray(m.redirect_uris) || m.redirect_uris.length !== 1 || m.redirect_uris[0] !== callback)
+        return {description:"URL de retour non autorisée"};
+    },
+    clientIdMetadataDocumentEnabled:false,scopesSupported:scope,requiredScopes:scope,allowTokenExchangeGrant:false,
+    accessTokenTTL:3600,refreshTokenTTL:2592000,clientRegistrationTTL:7776000,
+    resourceMetadata:{resource:origin+"/mcp",authorization_servers:[origin]}
+  });
+  return provider.fetch(req,env,ctx);
+}

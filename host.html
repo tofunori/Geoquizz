@@ -58,7 +58,7 @@ function gate(msg){
     $("#f").onsubmit=async e=>{e.preventDefault();const pin=credRead();
       const r=await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin})}).catch(()=>null);
       if(!r||!r.ok)return gate("Nom d'utilisateur ou mot de passe refusé.");
-      try{localStorage.setItem("quizPin",pin)}catch(e){}AUTH=true;EQ=await r.json();gate();};
+      try{sessionStorage.setItem("quizPin",pin)}catch(e){}AUTH=true;EQ=await r.json();gate();};
     return;}
   paint(false);
   const t=todayQ(),S=SESSIONQ,ix=S.findIndex(x=>x[1]>=t),cur=ix<0?null:S[ix],now=cur&&cur[1]===t,after=ix<0?null:S[ix+1];
@@ -77,6 +77,8 @@ function gate(msg){
      <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span class="badge">${q.n} questions</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
    </div></div></div>`;
   app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>create(b.dataset.q,b));
+  const selected=[...app.querySelectorAll(".tile")].find(b=>b.dataset.q===location.hash.slice(1));
+  if(selected){selected.scrollIntoView({block:"center"});selected.focus();selected.style.outline="3px solid #c8105c"}
 }
 async function create(id,btn){
   const pin=credGet();SEL=id;app.querySelectorAll(".tile").forEach(b=>b.disabled=true);btn.querySelector(".go").textContent="Ouverture…";
@@ -95,7 +97,7 @@ const send=t=>conn&&conn.send({t});
 function advance(){ if(!ST)return;
   if(ST.phase==="lobby")send("start"); else if(ST.phase==="question")send("reveal");
   else if(ST.phase==="reveal")send("scores"); else if(ST.phase==="scores")send("next"); }
-addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(["ArrowRight","PageDown"," ","Enter"].includes(e.key)&&ST&&ST.phase!=="lobby"&&ST.phase!=="final"){e.preventDefault();advance()}});
+addEventListener("keydown",e=>{if(e.target.closest("input,button,dialog") || document.querySelector("dialog[open]"))return;if(["ArrowRight","PageDown"," ","Enter"].includes(e.key)&&ST&&ST.phase!=="lobby"&&ST.phase!=="final"){e.preventDefault();advance()}});
 
 function render(){
   $("#home").hidden=false;
@@ -108,10 +110,13 @@ function render(){
 }
 function teams(){
   const box=$(".teams"),seen=new Set(),n=ST.players.length;
-  $("#nb").textContent=n?n+(n>1?" équipes prêtes":" équipe prête"):"En attente des équipes";$("#go").disabled=!n;
+  const ready=ST.players.filter(p=>p.on).length;
+  $("#nb").textContent=n?ready+(ready>1?" équipes prêtes":" équipe prête")+(ready<n?" sur "+n:""):"En attente des équipes";
+  box.classList.toggle("compact",n>18);
+  $("#go").disabled=!ready;
   ST.players.forEach(p=>{seen.add(p.pid);let b=box.querySelector(`[data-pid="${p.pid}"]`);const sig=JSON.stringify([p.color,p.name,p.on]);
-    if(!b){b=document.createElement("button");b.dataset.pid=p.pid;b.title="Retirer cette équipe";b.onclick=()=>conn.send({t:"kick",pid:p.pid});box.appendChild(b)}
-    if(b.dataset.sig!==sig){b.dataset.sig=sig;b.className="chip"+(p.on?"":" off");b.innerHTML=`<i style="background:${COLORS[p.color]}"></i>`+esc(p.name)}});
+    if(!b){b=document.createElement("button");b.dataset.pid=p.pid;b.title="Retirer "+p.name;b.onclick=()=>conn.send({t:"kick",pid:p.pid});box.appendChild(b)}
+    if(b.dataset.sig!==sig){b.dataset.sig=sig;b.className="chip"+(p.on?"":" off");b.innerHTML=`<i style="background:${COLORS[p.color]}"></i><span>${esc(p.name)}</span>`}});
   box.querySelectorAll(".chip").forEach(b=>{if(!seen.has(b.dataset.pid))b.remove()});
 }
 function lobby(){
@@ -121,8 +126,8 @@ function lobby(){
   let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}
   app.innerHTML=`<div class="host"><div class="top"><span class="tag">Geoquizz · GEO1118</span><span>${esc(ST.title)} · ${ST.n} questions</span></div>
    <div class="lobby"><div class="join"><p>Sur ton téléphone, ouvre</p><div class="url">${esc(url)}</div><p>et entre le code</p>
-     <div class="code">${ST.code.split("").map(c=>`<span>${c}</span>`).join("")}</div>${qr?`<div class="qr">${qr}</div>`:""}</div>
-    <div><h1 style="margin-bottom:.6em" id="nb"></h1><div class="teams"></div></div></div>
+     <div class="code">${ST.code.split("").map(c=>`<span>${c}</span>`).join("")}</div><div class="scan">${qr?`<div class="qr">${qr}</div><span>Ou scanne le code QR</span>`:""}${fox()}</div></div>
+    <div class="roster"><h1 id="nb"></h1><div class="teams"></div></div></div>
    <div class="foot"><span class="top">Précision, jusqu'à 1 000 points. Bonus de rapidité, jusqu'à 500 points. &nbsp; <button class="lnk" id="chg">Changer de quiz</button></span><button class="btn pink" id="go">Commencer</button></div></div>`;
   $("#go").onclick=()=>send("start");$("#chg").onclick=newGame;teams();
 }
@@ -162,19 +167,41 @@ function tick(){
 function scores(){
   const top=ST.players.slice(0,8),max=Math.max(1,top[0]?top[0].score:1),last=ST.qi+1>=ST.n;
   app.innerHTML=`<div class="host"><div class="top"><span class="tag">Classement</span><span>Après la question <strong>${ST.qi+1}</strong> sur ${ST.n}</span></div>
-   <div class="board">${top.map((p,i)=>`<div class="rowb"><span class="rk">${i+1}</span><span class="nm">${esc(p.name)}</span><span><i class="bar" style="display:block;background:${COLORS[p.color]}" data-w="${Math.max(2,100*p.score/max)}"></i></span><span class="sc num">${fr(p.score)}</span><span class="dl num">${p.last&&p.last.pts?"+"+fr(p.last.pts):""}</span></div>`).join("")}</div>
+   <div class="board">${top.map((p,i)=>`<div class="rowb" style="--i:${i}"><span class="rk">${i+1}</span><span class="nm">${esc(p.name)}</span><span><i class="bar" style="display:block;background:${COLORS[p.color]}" data-w="${Math.max(2,100*p.score/max)}"></i></span><span class="sc num">${fr(p.score)}</span><span class="dl num">${p.last&&p.last.pts?"+"+fr(p.last.pts):""}</span></div>`).join("")}</div>
    <div class="foot"><span></span><button class="btn pink" id="nx">${last?"Podium":"Question suivante"}</button></div></div>`;
   $("#nx").onclick=advance;
   requestAnimationFrame(()=>requestAnimationFrame(()=>app.querySelectorAll(".bar").forEach(f=>f.style.width=f.dataset.w+"%")));
 }
 function final(){
-  const P=ST.players,ord=[P[1],P[0],P[2]],hs=[34,48,24],rk=[2,1,3];
+  const P=ST.players,ord=[P[1],P[0],P[2]],hs=[22,31,16],rk=[2,1,3];
   app.innerHTML=`<div class="host"><div class="top"><span class="tag">Podium</span><span>Geoquizz · GEO1118</span></div>
-   <div class="podium">${ord.map((p,i)=>p?`<div class="step"><div class="nm">${esc(p.name)}</div><div class="sc num">${fr(p.score)} points</div><div class="blk" style="background:${COLORS[p.color]}" data-h="${hs[i]}">${rk[i]}</div></div>`:"").join("")}</div>
-   <div class="others">${P.slice(3).map((p,i)=>`<span>${i+4}. ${esc(p.name)} ${fr(p.score)}</span>`).join("")}</div>
+   <div class="podium">${ord.map((p,i)=>p?`<div class="step place${rk[i]}">${i===1?fox("jump"):""}<div class="nm">${esc(p.name)}</div><div class="sc num">${fr(p.score)} points</div><div class="blk" style="background:${COLORS[p.color]}" data-h="${hs[i]}">${rk[i]}</div></div>`:"").join("")}</div>
+   <div class="recap"><button class="btn" id="stats">Bilan de la classe</button><button class="lnk" id="ranks">Les ${P.length} résultats</button></div>
+   <dialog class="report" aria-labelledby="reportTitle"></dialog>
    <div class="foot"><button class="btn line" id="ng">Choisir un autre quiz</button><button class="btn" id="ag">Rejouer avec les mêmes équipes</button></div></div>`;
+  $("#stats").onclick=()=>report(false);
+  $("#ranks").onclick=()=>report(true);
   $("#ag").onclick=()=>send("again");$("#ng").onclick=newGame;
   requestAnimationFrame(()=>requestAnimationFrame(()=>app.querySelectorAll(".blk").forEach(f=>f.style.height=f.dataset.h+"vh")));
+}
+function report(ranks){
+  const d=$(".report"),rows=ST.summary||[];
+  const sum=k=>rows.reduce((n,r)=>n+r[k],0);
+  const pct=(n,total)=>total?Math.round(100*n/total)+" %":"—";
+  const rate=r=>r.answered?r.earned/(1000*r.answered):0;
+  const review=[...rows].filter(r=>r.answered).sort((a,b)=>rate(a)-rate(b))[0];
+  const board=ST.players.map((p,i)=>`<li><span>${esc(p.name)}</span><strong>${fr(p.score)} pts</strong></li>`).join("");
+  const lesson=rows.length?`<div class="metrics">
+    <div><b>${pct(sum("earned"),1000*sum("answered"))}</b>Précision moyenne</div>
+    <div><b>${pct(sum("answered"),sum("total"))}</b>Participation</div>
+    <div><b>${sum("perfect")} / ${sum("answered")}</b>Réponses parfaites</div></div>
+    ${review&&rate(review)<1?`<section><span class="tag">À revoir · Question ${review.number}</span><h3>${esc(review.question)}</h3><p>${esc(review.why||"")}</p></section>`:""}
+    <p class="legend">La précision inclut les points partiels, sans bonus de rapidité. Les absences de réponse comptent seulement dans la participation.</p>
+    ${rows.map(r=>`<details><summary><span>${r.number}. ${esc(r.kind)}</span><meter value="${rate(r)}" max="1"></meter><b>${pct(r.earned,1000*r.answered)}</b></summary>
+    <p><strong>${esc(r.question)}</strong></p><p>${r.answered} sur ${r.total} ont répondu · ${r.perfect} sans erreur</p><p>${esc(r.why||"")}</p></details>`).join("")}`:"<p>Bilan disponible dès la prochaine partie.</p>";
+  d.innerHTML=`<header><h2 id="reportTitle">${ranks?"Classement complet":"Bilan de la classe"}</h2><button class="btn">Fermer</button></header>${ranks?`<ol>${board}</ol>`:lesson}`;
+  d.querySelector("button").onclick=()=>d.close();
+  d.showModal();d.scrollTop=0;
 }
 $("#home").onclick=()=>{if(!ST||ST.phase==="lobby"||ST.phase==="final"||confirm("Quitter la partie en cours et revenir à l'accueil ?"))newGame()};
 Promise.all([loadMap(),fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin:credGet()})}).then(async r=>{AUTH=r.ok;if(r.ok)EQ=await r.json()}).catch(()=>{}),fetch("/api/quizzes").then(r=>r.json()).then(z=>{QZ=z}).catch(()=>{})]).then(()=>{ if(sess&&sess.code)start(); else gate(); });

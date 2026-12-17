@@ -47,7 +47,7 @@ const app=document.getElementById("app");
 const fmt=n=>Number(n).toLocaleString("fr-CA",{maximumFractionDigits:4});
 const deg=(v,p,n)=>`${fmt(Math.abs(v))}° ${v>=0?p:n}`;
 const MAP=loadMap();
-let pin="";try{pin=localStorage.getItem("quizPin")||""}catch(e){}
+let pin="";try{pin=sessionStorage.getItem("quizPin")||""}catch(e){}
 let DATA=null,TAB=null;
 function gate(msg){
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">Geoquizz · réservé au prof</span><h1>Corrigé des quiz</h1>
@@ -60,7 +60,7 @@ function gate(msg){
 async function load(){
   const r=await fetch("/api/corrige",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin})}).catch(()=>null);
   if(!r||!r.ok)return gate(r&&r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Le serveur ne répond pas.");
-  try{localStorage.setItem("quizPin",pin)}catch(e){}
+  try{sessionStorage.setItem("quizPin",pin)}catch(e){}
   DATA=await r.json();await MAP;TAB=TAB||(location.hash.slice(1))||DATA[0].id;if(!DATA.some(z=>z.id===TAB))TAB=DATA[0].id;render();
 }
 function answer(q){

@@ -1,0 +1,76 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui}body{margin:0;padding:16px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}small{color:light-dark(#246654,#8ce3c5);font-weight:650}h2{font-size:20px;margin:6px 0}h3{font-size:17px}article{border-top:1px solid #90909055;margin:14px 0;padding-top:12px}button,summary{cursor:pointer}button{border:1px solid #8887;border-radius:20px;background:transparent;color:inherit;padding:8px 13px;font:inherit}button:disabled{opacity:.45}#publish{background:#10634f;color:#fff}textarea{display:block;font:inherit;width:100%;box-sizing:border-box;padding:8px;margin:5px 0 12px;border-radius:8px}li{padding:3px}details{padding:10px 14px;background:#739c8d18;border-radius:12px}p{overflow-wrap:anywhere}summary{font-weight:600}
+</style>
+<header><small id="status">Geoquizz</small><span id="count"></span></header><h2 id="title">Aperçu du quiz</h2>
+<article><small id="kind"></small><h3 id="question"></h3><ol type="A" id="choices"></ol>
+<details id="details"><summary>Vérifier la réponse</summary><p id="answer"></p><p id="why"></p></details>
+<p><button id="edit" hidden>Modifier le texte</button></p>
+<form id="editor" hidden>
+<label>Question<textarea id="promptText" maxlength="300" required rows="3"></textarea></label>
+<label>Explication<textarea id="explanation" maxlength="500" required rows="4"></textarea></label>
+<button id="save">Enregistrer le brouillon</button>
+<button type="button" id="cancel">Annuler</button>
+</form></article>
+<footer><button id="prev">Précédente</button><button id="next">Suivante</button><button id="publish" hidden>Publier</button></footer>
+<p id="feedback" role="status"></p>
+<script>
+const el=id=>document.getElementById(id);
+let quiz,index=0,pending=false,seq=2;
+const send=data=>parent.postMessage({jsonrpc:"2.0",...data},"*");
+function draw(){
+  const q=quiz.questions[index];
+  el("status").textContent="Geoquizz · "+(!quiz.revision?"Intégré":quiz.revision===quiz.publishedRevision?"Publié":"Brouillon v"+quiz.revision);
+  el("count").textContent=(index+1)+" / "+quiz.questions.length;
+  el("title").textContent=quiz.title;
+  el("kind").textContent=q.kind+" · "+q.dur+" s";
+  el("question").textContent=q.q;
+  el("choices").replaceChildren(...(q.choices||[]).map(c=>{const li=document.createElement("li");li.textContent=c;return li}));
+  el("details").open=false;
+  el("answer").textContent=q.type==="qcm"?q.choices[q.ans]:q.type==="clic"?q.lat+"°, "+q.lon+"° (± "+q.tol+" km)":q.ville??(q.ans+" "+(q.unit||""));
+  el("why").textContent=q.why;
+  el("editor").hidden=true;
+  el("edit").hidden=!quiz.revision||quiz.source.questions[index].type==="reference";
+  el("prev").disabled=index===0;
+  el("next").disabled=index===quiz.questions.length-1;
+  el("publish").hidden=!quiz.revision||quiz.publishedRevision===quiz.revision;
+  el("publish").textContent="Publier";pending=false;
+}
+function call(name,args){
+  for(const button of document.querySelectorAll("button"))button.disabled=true;
+  send({id:++seq,method:"tools/call",params:{name,arguments:args}});
+}
+el("edit").onclick=()=>{
+  el("editor").hidden=false;
+  el("edit").hidden=el("publish").hidden=true;
+  el("next").disabled=el("prev").disabled=true;
+  el("promptText").value=quiz.questions[index].q;
+  el("explanation").value=quiz.questions[index].why;
+  el("promptText").focus();
+};
+el("cancel").onclick=draw;
+el("editor").onsubmit=e=>{
+  e.preventDefault();
+  const source=structuredClone(quiz.source);
+  Object.assign(source.questions[index],{q:el("promptText").value,why:el("explanation").value});
+  call("modifier_quiz",{...source,id:quiz.id,revision:quiz.revision});
+};
+el("prev").onclick=()=>{index--;draw()};
+el("next").onclick=()=>{index++;draw()};
+el("publish").onclick=()=>{
+  if(!pending){pending=true;el("publish").textContent="Confirmer la publication";el("feedback").textContent="Le titre et la description deviendront publics.";return}
+  call("publier_quiz",{id:quiz.id,revision:quiz.revision});
+};
+addEventListener("message",e=>{
+  if(e.source!==parent||e.data?.jsonrpc!=="2.0")return;
+  const m=e.data;
+  if(m.id===1&&m.result)send({method:"ui/notifications/initialized",params:{}});
+  if(m.method!=="ui/notifications/tool-result"&&m.id!==seq)return;
+  const result=m.params||m.result;
+  for(const button of document.querySelectorAll("button"))button.disabled=false;
+  if(m.error||result?.isError){if(quiz)draw();el("feedback").textContent="Modification ou publication impossible. Relis le quiz dans la conversation.";return}
+  if(result?.structuredContent?.questions?.length){if(quiz?.id!==result.structuredContent.id)index=0;quiz=result.structuredContent;index=Math.min(index,quiz.questions.length-1);el("feedback").textContent=quiz.publishedRevision===quiz.revision&&quiz.revision?"Prêt à jouer dans le portail du prof.":"";draw()}
+});
+send({id:1,method:"ui/initialize",params:{protocolVersion:"2026-01-26",appCapabilities:{},appInfo:{name:"Geoquizz",version:"1.0.0"}}});
+new ResizeObserver(()=>send({method:"ui/notifications/size-changed",params:{height:document.body.offsetHeight}})).observe(document.body);
+</script></html>
