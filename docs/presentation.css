@@ -68,7 +68,7 @@ footer{padding:24px 0;gap:12px;justify-content:space-between;flex-wrap:wrap}
 @media(max-width:720px){
   body{font-size:16px}nav a:not(.brand,.join){display:none}nav{padding:14px 0}.join{font-size:14px;padding:8px 13px}
   .intro{grid-template-columns:1fr;gap:20px;padding:34px 0 14px}.intro img{width:min(66vw,305px);margin:auto}
-  h1{font-size:clamp(27px,8vw,51px);margin:14px 0 18px}.intro .cta,.intro .teach{margin-top:19px}
+  h1{font-size:clamp(27px,8vw,51px);margin:14px 0 18px}.intro .cta,.intro .teach{margin-top:19px;padding-inline:12px;gap:7px}.intro .teach{padding-inline:6px}
   .figures{gap:4px;justify-content:space-between;font-size:14px;padding:14px 0}.figures b{font-size:1.18em}
   .eyebrow{font-size:12px;gap:9px}.challenge,.pair,.topics{grid-template-columns:1fr}
   .pair{gap:29px}.screens{grid-template-columns:1fr;gap:22px}.screens a:last-child{width:57%;margin:auto}

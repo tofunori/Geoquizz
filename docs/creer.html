@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Créer mon quiz · Geoquizz</title>
+  <meta name="description" content="Crée et partage un quiz de pratique à choix multiples, sans compte.">
+  <link rel="icon" href="visuels/icone.svg">
+  <link rel="stylesheet" href="presentation.css">
+  <link rel="stylesheet" href="creer.css">
+  <script defer src="jouer.js"></script>
+  <script defer src="creer.js"></script>
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Navigation">
+    <a class="brand" href="./"><img src="visuels/icone.svg" width="38" height="38" alt="">Geo<span>quizz</span></a>
+    <a class="join" href="./#quiz">Les 11 quiz →</a>
+  </nav>
+</header>
+<main class="wrap">
+  <noscript>Active JavaScript pour créer un quiz ou y jouer.</noscript>
+  <section id="editor" hidden>
+    <p class="eyebrow">Pratique individuelle</p>
+    <h1>Créer mon quiz</h1>
+    <p>Écris jusqu’à 30 questions, indique les bonnes réponses et partage ton quiz par lien. Chaque personne joue à son rythme et voit son score sur son appareil.</p>
+    <form id="form">
+      <label>Titre du quiz<input id="name" required maxlength="90" placeholder="Ex. Les cours d’eau du Québec"></label>
+      <div id="items"></div>
+      <button class="outline" type="button" id="add">＋ Ajouter une question</button>
+      <div class="actions">
+        <button type="submit" class="cta" value="preview">Tester mon quiz</button>
+        <button type="submit" class="cta dark" value="create">Créer le lien</button>
+      </div>
+      <p class="note">Le lien contient aussi le corrigé. Utilise-le pour la pratique et évite les renseignements privés. Il ne crée aucune salle en direct.</p>
+      <div id="output" hidden>
+        <label>Lien à partager<input readonly id="link" type="text"></label>
+        <button class="outline" type="button" id="copy">Copier le lien</button>
+        <a id="open" target="_blank" rel="noopener">Ouvrir le quiz ↗︎</a>
+        <p class="note" id="warning"></p>
+      </div>
+      <p role="status" id="status"></p>
+      <div class="bottom"><small id="saved"></small><button type="button" id="reset">Nouveau quiz</button></div>
+    </form>
+  </section>
+  <section id="player" hidden>
+    <p class="eyebrow" id="mode"></p>
+    <h1 id="title" tabindex="-1"></h1>
+    <p>Choisis une réponse par question. Ton score reste sur cet appareil.</p>
+    <div id="stage"></div>
+    <button class="outline" type="button" id="back">← Retour à l’éditeur</button>
+    <a href="creer.html" class="cta" id="own">Créer mon quiz →</a>
+  </section>
+  <p id="invalid" role="alert" hidden>Ce lien est incomplet ou invalide. Demande le lien original à la personne qui t’a envoyé le quiz. <a href="creer.html">Créer un quiz</a></p>
+</main>
+<template id="item">
+  <fieldset>
+    <legend></legend>
+    <label>Question<textarea rows="2" required maxlength="400" placeholder="Ex. Quel cours d’eau rejoint le Saint-Laurent à Trois-Rivières ?"></textarea></label>
+    <div class="answers">
+      <label>Réponse A<input required maxlength="160" placeholder="Le Saint-Maurice"></label>
+      <label>Réponse B<input required maxlength="160" placeholder="Le Richelieu"></label>
+      <label>Réponse C · facultative<input maxlength="160"></label>
+      <label>Réponse D · facultative<input maxlength="160"></label>
+    </div>
+    <label>Bonne réponse<select required>
+      <option value="">Choisir une réponse</option><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option>
+    </select></label>
+    <label>Explication · facultative<textarea maxlength="500" rows="2" placeholder="Quel indice permet de trouver la réponse ?"></textarea></label>
+    <button type="button" class="remove">Retirer cette question</button>
+  </fieldset>
+</template>
+</body>
+</html>

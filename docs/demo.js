@@ -47,57 +47,7 @@
     }
   ];
 
-  let score = 0;
-  function render(index, initial = false) {
-    const q = questions[index];
-    stage.innerHTML = `
-      <div class="challenge">
-        <figure class="visual">${q.visual}</figure>
-        <div class="ask">
-          <p class="eyebrow">${index + 1} / ${questions.length} · ${q.theme}</p>
-          <h3 tabindex="-1">${q.title}</h3>
-          <div class="choices">${q.options.map(o => `<button type="button">${o}</button>`).join('')}</div>
-          <p class="feedback" role="status" aria-atomic="true"></p>
-          <button type="button" class="cta" hidden></button>
-        </div>
-      </div>`;
-    const choices = stage.querySelectorAll('.choices button');
-    const feedback = stage.querySelector('.feedback');
-    const next = stage.querySelector('.cta');
-    choices.forEach((choice, i) => {
-      choice.onclick = () => {
-        const correct = i === q.answer;
-        if (correct) score++;
-        choices.forEach(b => { b.disabled = true; });
-        choices[q.answer].className = 'yes';
-        choices[q.answer].prepend('✓ ');
-        if (!correct) {
-          choice.className = 'no';
-          choice.prepend('✕ ');
-        }
-        const last = index === questions.length - 1;
-        const verdict = correct ? 'Bien vu !' : 'La bonne réponse est « ' + q.options[q.answer] + ' ».';
-        feedback.textContent = verdict + ' ' + q.why;
-        if (last) {
-          const result = document.createElement('strong');
-          result.textContent = ' Ton score final est de ' + score + ' sur ' + questions.length + '.';
-          feedback.append(result);
-        }
-        next.textContent = last ? 'Rejouer ↻' : 'Question suivante →';
-        next.hidden = false;
-        next.onclick = () => {
-          if (last) score = 0;
-          render(last ? 0 : index + 1);
-        };
-        if (next.getBoundingClientRect().bottom > window.innerHeight) next.scrollIntoView({block: 'nearest'});
-      };
-    });
-    if (!initial) {
-      stage.querySelector('h3').focus({preventScroll: true});
-      stage.scrollIntoView({block: 'start'});
-    }
-  }
-  render(0, true);
+  jouerQuiz(stage, questions, questions.map(q => q.visual));
 
   const share = document.getElementById('share');
   const status = document.getElementById('status');

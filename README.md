@@ -2,12 +2,15 @@
 
 <p align="center">
   <a href="https://tofunori.github.io/Geoquizz/#demo"><strong>Essayer 3 questions</strong></a>　·　
+  <a href="https://tofunori.github.io/Geoquizz/creer.html"><strong>Créer mon quiz</strong></a>　·　
   <a href="https://quiz-carto.tofunori.workers.dev/">J’ai un code de partie</a>　·　
   <a href="https://quiz-carto.tofunori.workers.dev/host">Espace prof</a>　·　
   <a href="docs/guide.md">Installer Geoquizz</a>
 </p>
 
 **Où la pente est-elle la plus forte ? Pourquoi ces champs sont-ils ronds ?** Geoquizz transforme des cartes, des graphiques et des images satellites en questions à résoudre en équipe. Le prof projette la question, les équipes répondent sur leur téléphone et la classe compare ses choix.
+
+**11 quiz sont inclus. Tu peux aussi [créer le tien](https://tofunori.github.io/Geoquizz/creer.html) sans compte.** Rédige tes questions à choix multiples, explique les réponses et partage un lien pour que chacun puisse s’exercer à son rythme.
 
 | Lire le relief | Interpréter une image satellite |
 |:---|:---|
@@ -26,7 +29,7 @@
 
 *Simulation avec 25 équipes fictives. Le bilan de la version en ligne distingue la précision du bonus de rapidité.*
 
-## Explorer les 11 quiz
+## Explorer les 11 quiz inclus
 
 | Thème | Quiz | Questions |
 |:---|:---|---:|
@@ -37,6 +40,8 @@
 | Défis | Formes de pays · Formes de pays, niveau difficile · Spécial Noël | 34 |
 
 ## Utiliser Geoquizz dans son cours
+
+Pour un entraînement, [crée un quiz de pratique](https://tofunori.github.io/Geoquizz/creer.html). Le lien contient les questions et le corrigé. Les scores restent sur les appareils des participants.
 
 La [démo individuelle](https://tofunori.github.io/Geoquizz/#demo) est ouverte à tous. L’espace prof de GEO1118 est réservé au cours. Pour animer tes propres parties, suis le [guide d’installation](docs/guide.md) et découvre [comment ajouter tes questions](docs/guide.md#ajouter-un-quiz-ou-une-question).
 

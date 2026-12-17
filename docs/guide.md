@@ -4,6 +4,14 @@
 
 Pour montrer le projet à un collègue, envoie le lien de la démo. Pour projeter une partie et gérer les réponses de ta classe, installe une instance avec tes propres accès.
 
+## Créer un quiz de pratique sans compte
+
+1. Ouvre [Créer mon quiz](https://tofunori.github.io/Geoquizz/creer.html). Donne un titre à ton quiz et ajoute jusqu’à 30 questions avec deux à quatre choix chacune.
+2. Indique une bonne réponse par question et ajoute une explication si tu le souhaites. **Tester mon quiz** permet de jouer avant de partager.
+3. Utilise **Créer le lien**, puis **Copier le lien**. Chaque lien contient une copie du quiz et du corrigé. Après une modification, crée un nouveau lien. Pour un long quiz, vérifie que la messagerie transmet le lien complet.
+
+Un seul brouillon est conservé dans ce navigateur, si le stockage local est disponible. **Nouveau quiz** remplace ce brouillon. Les scores restent sur les appareils des participants. Réserve ce mode à la pratique individuelle et garde les questions d’examen confidentielles.
+
 ## Installer sa propre copie
 
 Prévois Git, Node.js avec npm et, pour la mise en ligne, un compte Cloudflare avec Workers et Durable Objects.
