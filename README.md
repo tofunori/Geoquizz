@@ -91,3 +91,15 @@ Les tests jouent une partie complète avec cinq équipes simulées dans Chromium
 - Images : Copernicus Sentinel-2 L2A, fichiers publics sur AWS ([sentinel-cogs](https://registry.opendata.aws/sentinel-2-l2a-cogs/)). Contient des données Copernicus Sentinel modifiées.
 - Population : Banque mondiale (population 2023, densité 2022); ONU, World Population Prospects 2019
 - Normales climatiques 1991 à 2020 : ECCC, OMM, NOAA, Observatoire national d'Athènes
+
+## En classe
+
+Sur téléphone, **Agrandir** ouvre la carte ou le graphique avec un zoom de 100 à 500 %. Déplace la figure, touche la carte puis appuie sur **Terminé** pour retrouver le repère. En direct, valide ensuite la position. Les mouvements du Prof Renard et les transitions respectent la préférence de réduction des animations.
+
+Au podium, **Bilan de la classe** affiche la précision moyenne des réponses reçues, la participation et les réussites parfaites. La précision tient compte des points partiels et exclut le bonus de vitesse. Ouvre une ligne pour relire la question et son explication. Le bilan reste accessible en rechargeant le portail pendant la durée de la partie et se réinitialise quand on rejoue.
+
+Lors d'une remise notée, le serveur valide la copie complète dans l'ordre de l'étudiant et la ferme dans la même écriture. Si le réseau est coupé, garde la page ouverte et réessaie avant la clôture. À la clôture, seules les réponses reçues par le serveur sont comptées.
+
+### Test de régression à 25
+
+Utiliser une instance locale isolée sur le port 8787 avec les identifiants fictifs des tests de connecteur. Installer Chromium avec `npx playwright install chromium` ou définir `CHROMIUM_PATH` vers un exécutable local. Lancer `node tests/classe.cjs` depuis la racine. Le test crée des sessions fictives et utilise les dépendances cartographiques locales. Il vérifie le jeu en direct, le bilan et la remise d'une copie malgré une sauvegarde retardée. Il ne mesure pas le réseau de la salle.

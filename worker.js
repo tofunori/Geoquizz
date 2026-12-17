@@ -4,6 +4,7 @@ import { plugin } from "./oauth.js";
 import HOST from "./host.html";
 import PLAY from "./play.html";
 import COMMON from "./common.txt";
+import FOX from "./renard.txt";
 import STYLE from "./style.txt";
 import BUILD from "./build.txt";
 import CORRIGE from "./corrige.html";
@@ -254,6 +255,7 @@ export default {
     if (u.pathname === "/host") return page(HOST, "text/html");
     if (u.pathname === "/corrige") return page(CORRIGE, "text/html");
     if (u.pathname === "/common.js") return page(COMMON, "text/javascript");
+    if (u.pathname === "/renard.webp") return new Response(Uint8Array.from(atob(FOX.trim()), c=>c.charCodeAt(0)),{headers:{"Content-Type":"image/webp","Cache-Control":"public, max-age=86400"}});
     if (u.pathname === "/style.css") return page(STYLE, "text/css");
     if (u.pathname === "/build.js") return page(BUILD, "text/javascript");
     if (u.pathname === "/e") return page(EVAL, "text/html");
@@ -449,8 +451,28 @@ export class Room extends DurableObject {
         if (b.v === null) delete s.ans[i];
         else { const g = this.grade(QS[i], b.v, 0, s.opts[i]); if (g) s.ans[i] = { v: g.v, p: g.p, d: g.d }; }
       }
-    } else if (op === "submit" && open) { s.done = true; s.at = now; }
+    } else if (op === "submit" && open) {
+      // Une seule écriture pour toute la copie, même si une sauvegarde arrive après.
+      // Les anciennes pages omettent answers et gardent les réponses déjà reçues.
+      if (b.answers !== undefined) {
+        if (!Array.isArray(b.answers) || b.answers.length !== QS.length) return out({error:"copie"},400);
+        const final = {};
+        for (const [qi,v] of b.answers.entries()) {
+          if (v === null) continue;
+          const i = s.order[qi], q = QS[i];
+          if ((q.type === "num" && typeof v !== "number") ||
+              (q.type === "clic" && (!Number.isFinite(v?.lat) || !Number.isFinite(v?.lon)))) return out({error:"réponse",qi},400);
+          const g = this.grade(q,v,0,s.opts[i]);
+          if (!g) return out({error:"réponse",qi},400);
+          final[i] = {v:g.v,p:g.p,d:g.d};
+        }
+        s.ans = final;
+        s.confirmed = true;
+      }
+      s.done = true; s.at = now;
+    }
     const r = { tok: s.tok, phase: E.phase, done: s.done, title: Z.title, n: QS.length, ends: E.ends, now, nans: Object.keys(s.ans).length };
+    if (s.done) r.confirmed = !!s.confirmed;
     if (open && (op === "join" || b.full)) {
       r.qs = s.order.map((i) => { const q = QS[i], o = { type: q.type, kind: q.kind, q: q.q, proj: q.proj, grat: q.grat, tissot: q.tissot, fig: q.fig, thema: q.thema, topo: q.topo, sat: q.sat, chart: q.chart, point: q.point, shape: q.shape, reach: q.reach, minA: q.minA, unit: q.unit, prefix: q.prefix, opts: s.opts[i] || null };
         if (q.thema) o.data = SA; if (q.ville) o.clim = { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p }; return o; });
@@ -474,6 +496,7 @@ export class Room extends DurableObject {
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
     const m = { t: "state", code: S.code, phase: S.phase, qi: S.qi, n: this.QS().length, title: (S.snapshot || QUIZZES[S.quiz || "bases"]).title, quiz: S.quiz || "bases", players, q: S.phase === "lobby" ? null : this.pubQ(), ends: S.ends, now: Date.now() };
     if (show && q) m.sol = { lat: q.lat, lon: q.lon, label: q.type === "qcm" ? q.choices[q.ans] : q.ville, ans: q.ans, why: q.why, src: q.ville ? CLIMAT[q.ville].src : q.chart ? q.chart.src : null };
+    if (S.phase === "final") m.summary = S.summary || [];
     return m;
   }
   cast() { const m = JSON.stringify(this.view()); for (const ws of this.ctx.getWebSockets()) try { ws.send(m); } catch (e) { } }
@@ -483,7 +506,20 @@ export class Room extends DurableObject {
     S.opts = q.type === "qcm" ? shuffle(q.choices) : q.type === "climat" ? shuffle([q.ville, ...shuffle(Object.keys(CLIMAT).filter((v) => v !== q.ville)).slice(0, 3)]) : null;
     for (const p of Object.values(S.players)) { p.answered = false; p.last = null; }
   }
-  reveal() { const S = this.S; if (S.phase !== "question") return; S.phase = "reveal"; for (const p of Object.values(S.players)) if (p.last) p.score += p.last.pts; }
+  reveal() {
+    const S = this.S;
+    if (S.phase !== "question") return;
+    S.phase = "reveal";
+    const players = Object.values(S.players), answers = players.filter(p=>p.last);
+    for (const p of answers) p.score += p.last.pts;
+    const q = this.QS()[S.qi];
+    (S.summary ||= []).push({
+      number:S.qi+1, kind:q.kind, question:q.q, why:q.why,
+      total:players.length, answered:answers.length,
+      perfect:answers.filter(p=>p.last.p===1).length,
+      earned:answers.reduce((sum,p)=>sum+p.last.base,0)
+    });
+  }
   grade(q, v, sec, opts = this.S && this.S.opts) {
     let p = 0, d = null, val = null;
     if (q.type === "clic") {
@@ -513,7 +549,7 @@ export class Room extends DurableObject {
         delete S.players[m.pid];
         for (const w of this.ctx.getWebSockets()) { const b = w.deserializeAttachment(); if (b && b.pid === m.pid) try { w.send(JSON.stringify({ t: "kicked" })); w.close(1000, "retiré"); } catch (e) { } }
       }
-      else if (m.t === "again" && S.phase === "final") { S.phase = "lobby"; S.qi = -1; for (const p of Object.values(S.players)) { p.score = 0; p.last = null; p.answered = false; } }
+      else if (m.t === "again" && S.phase === "final") { S.phase = "lobby"; S.qi = -1; S.summary = []; for (const p of Object.values(S.players)) { p.score = 0; p.last = null; p.answered = false; } }
       else return;
     } else {
       if (m.t === "join") {

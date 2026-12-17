@@ -30,7 +30,7 @@
 <script>
 // Quiz noté en classe : code du quiz (lettres, rempli par le QR), prénom, nom et code permanent UQTR (gardés sur le téléphone).
 const app=$("#app"),bg=$("#bg"),LET=["A","B","C","D"];
-let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),pend={};
+let S=null,R=null,QS=null,ANS=null,cur=0,off=0,timer=null,poll=null,mapReady=loadMap(),pend={},sending=false,invalid=new Map();
 let ME=null,full=false;const QC=(new URLSearchParams(location.search).get("c")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
 try{S=JSON.parse(localStorage.getItem("quizEval")||"null")}catch(e){}
 try{ME=JSON.parse(localStorage.getItem("quizMoi")||"null")}catch(e){}
@@ -38,7 +38,7 @@ const keepMe=()=>{if(S&&S.first&&S.last&&S.sid){ME={first:S.first,last:S.last,si
 const keep=()=>{try{S?localStorage.setItem("quizEval",JSON.stringify(S)):localStorage.removeItem("quizEval")}catch(e){}};
 const paint=on=>{bg.hidden=!on;if(on)contours(bg,7.7)};
 async function api(op,body){
-  const r=await fetch("/api/eval/"+op,{method:"POST",body:JSON.stringify({code:S.code,sid:S.sid,tok:S.tok,first:S.first,last:S.last,...body})});
+  const r=await fetch("/api/eval/"+op,{method:"POST",signal:AbortSignal.timeout(12000),body:JSON.stringify({code:S.code,sid:S.sid,tok:S.tok,first:S.first,last:S.last,...body})});
   const j=await r.json().catch(()=>({error:"réseau"}));if(!r.ok)throw Object.assign(new Error(j.error||"erreur"),{status:r.status});return j;
 }
 function gate(msg){
@@ -72,27 +72,36 @@ async function join(){
   catch(e){if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate(QC?"Ce quiz n'existe plus. Scanne le code QR affiché maintenant.":"Aucun quiz n'est ouvert pour l'instant. Attends que le prof le lance, puis clique sur Entrer.")}gate(esc(e.message))}
 }
 async function refresh(full){
+  if(sending)return;
   try{got(await api("poll",{full:!!full}))}
   catch(e){if(e.status===401){S.tok=null;keep();return gate("Reconnecte-toi avec ton code.")}if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate("Ce quiz est terminé.")}}
 }
 function got(r){
+  if(sending)return;
   R=r;off=r.now-Date.now();
   if(r.done||r.phase==="closed")return fin();
   if(r.phase==="lobby"){wait();if(!poll)poll=setInterval(()=>refresh(true),2000);return}
-  if(r.qs){QS=r.qs;ANS=r.ans;stop();mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
+  if(r.qs){QS=r.qs;ANS=r.ans;invalid.clear();stop();mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
   else if(!QS)refresh(true);
 }
 function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${R.n} questions.</p></div></div>`}
 function fin(){
   stop();paint(true);
-  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">Quiz remis</div><p>Tu as répondu à ${R.nans} question${R.nans>1?"s":""} sur ${R.n}. Tes réponses sont enregistrées.</p><p class="hint">Tu peux fermer cette page.</p><button class="lnk" id="next" style="align-self:center">Faire un autre quiz</button></div></div>`;
+  const lost=ANS && ANS.filter(a=>a!=null).length!==R.nans;
+  const title=lost?"Remise à vérifier":R.confirmed?"Quiz remis":"Quiz remis à la clôture";
+  const note=lost?"Le nombre enregistré diffère de ta copie. Préviens le prof avant de quitter.":R.confirmed?"Tes réponses sont enregistrées.":"Seules les réponses reçues à temps ont été conservées.";
+  app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="disp">${title}</div><p>${R.nans} sur ${R.n} · ${note}</p><button class="lnk" id="next" style="align-self:center">Faire un autre quiz</button></div></div>`;
   $("#next").onclick=()=>{S={first:S.first,last:S.last,sid:S.sid};keep();history.replaceState(null,"","/e");location.reload()};
 }
 const left=()=>R.ends-(Date.now()+off);
 const mmss=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 function clock(){
   const el=$("#left");if(!el)return;const l=left();el.textContent=mmss(l);el.classList.toggle("low",l<60000);
-  if(l<=-3000){fin();return}
+  if(l<=0){
+    el.textContent="Vérification…";
+    if(!sending) setTimeout(()=>{if($("#left")===el)refresh(false).then(()=>{if($("#left")===el)timer=requestAnimationFrame(clock)})},1000);
+    return;
+  }
   timer=requestAnimationFrame(clock);
 }
 function dots(){return `<div class="dots">${QS.map((q,i)=>`<button data-go="${i}" class="${ANS[i]!=null?"ok":""}${i===cur?" cur":""}">${i+1}</button>`).join("")}</div>`}
@@ -113,8 +122,9 @@ function show(i){
   }else if(q.opts){
     if(q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));
     app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{app.querySelectorAll(".opt").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");save(i,q.opts[+b.dataset.k])});
-  }else{const inp=$("#rep");inp.onchange=()=>{const t=inp.value.replace(/[\s\u00a0\u202f]/g,"").replace(",",".");const v=parseFloat(t);save(i,t===""?null:isNaN(v)?undefined:v)};
+  }else{const inp=$("#rep");if(invalid.has(i)){inp.value=invalid.get(i);$("#sv").textContent="Écris un nombre."}inp.onchange=()=>{const t=inp.value.replace(/[\s\u00a0\u202f]/g,"").replace(",",".");const v=Number(t);save(i,t===""?null:Number.isFinite(v)?v:undefined)};
     inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();inp.blur()}}}
+  enableZoom();
   $("#pv").onclick=()=>{flush();show(i-1)};
   if($("#nx"))$("#nx").onclick=()=>{flush();show(i+1)};
   if($("#rm"))$("#rm").onclick=ask; $("#rm2").onclick=ask;
@@ -122,21 +132,46 @@ function show(i){
 }
 function flush(){const inp=$("#rep");if(inp&&document.activeElement===inp)inp.onchange()}
 async function save(i,v){
-  if(v===undefined){$("#sv").textContent="Écris un nombre.";$("#sv").style.color="var(--bad)";return}
-  ANS[i]=v;const sv=$("#sv");if(sv){sv.style.color="";sv.textContent="Enregistrement…"}
+  if(sending)return;
+  if(v===undefined){$("#cf").replaceChildren();invalid.set(i,$("#rep").value);$("#sv").textContent="Écris un nombre.";$("#sv").style.color="var(--bad)";return}
+  $("#cf").replaceChildren();
+  invalid.delete(i);ANS[i]=v;const sv=$("#sv");if(sv){sv.style.color="";sv.textContent="Enregistrement…"}
   const d=app.querySelector(`[data-go="${i}"]`);if(d)d.classList.toggle("ok",v!=null);
   const n=(pend[i]||0)+1;pend[i]=n;
   for(let t=0;t<4;t++){
-    try{const r=await api("answer",{qi:i,v});R.ends=r.ends;off=r.now-Date.now();if(pend[i]===n&&cur===i&&$("#sv"))$("#sv").textContent=v==null?"":"Réponse enregistrée";if(r.done||r.phase==="closed"){R=r;fin()}return}
+    if(sending||pend[i]!==n||R.done)return;
+    try{const r=await api("answer",{qi:i,v});if(sending||R.done)return;R.ends=r.ends;off=r.now-Date.now();if(pend[i]===n&&cur===i&&$("#sv"))$("#sv").textContent=v==null?"":"Réponse enregistrée";if(r.done||r.phase==="closed"){R=r;fin()}return}
     catch(e){if(e.status===401)return gate("Reconnecte-toi avec ton code.");await new Promise(ok=>setTimeout(ok,800*(t+1)))}
   }
-  if(cur===i&&$("#sv")){$("#sv").textContent="Pas de réseau. Réessaie.";$("#sv").style.color="var(--bad)"}
+  if(pend[i]===n&&cur===i&&$("#sv")){$("#sv").textContent="Pas de réseau. Réessaie.";$("#sv").style.color="var(--bad)"}
 }
 function ask(){
-  flush();const n=ANS.filter(a=>a!=null).length;
+  flush();
+  if(invalid.size){
+    const j=invalid.keys().next().value;if(cur!==j)show(j);
+    $("#sv").textContent="Corrige ce nombre ou efface-le avant de remettre.";
+    $("#sv").style.color="var(--bad)";$("#rep").focus();return;
+  }
+  const n=ANS.filter(a=>a!=null).length;
   $("#cf").innerHTML=`<div class="confirm"><strong>Remettre ton quiz ?</strong><span>Tu as répondu à ${n} question${n>1?"s":""} sur ${QS.length}. Après, tu ne pourras plus rien changer.</span><div class="row"><button class="btn pink" id="yes">Oui, je remets</button><button class="btn line" id="no">Non, je continue</button></div></div>`;
   $("#no").onclick=()=>{$("#cf").innerHTML=""};
-  $("#yes").onclick=async()=>{$("#yes").disabled=true;try{const r=await api("submit",{});R=r;fin()}catch(e){$("#yes").disabled=false;$("#cf").insertAdjacentHTML("beforeend",`<p class="err">Pas de réseau. Réessaie.</p>`)}};
+  $("#cf").scrollIntoView({block:"nearest"});
+  $("#yes").onclick=async()=>{
+    if(sending)return;
+    const form=$(".play"),yes=$("#yes");
+    sending=true;form.inert=true;yes.textContent="Remise en cours…";
+    try{
+      const r=await api("submit",{answers:ANS});
+      if(!r.done)throw new Error("non confirmée");
+      R=r;fin();
+    }catch(e){
+      form.inert=false;yes.textContent="Réessayer";
+      let msg=$("#retry");
+      if(!msg){msg=document.createElement("p");msg.id="retry";msg.setAttribute("role","alert");$("#cf").append(msg)}
+      msg.textContent="Remise non confirmée. Garde la page ouverte et réessaie.";
+      if(!$("#left")?.textContent.includes(":"))timer=requestAnimationFrame(clock);
+    }finally{sending=false}
+  };
 }
 if(S&&S.code&&S.sid&&S.tok&&(!QC||QC===S.code))join();else gate();
 </script></body></html>
