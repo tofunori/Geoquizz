@@ -51,10 +51,14 @@ Les cartes topo et les images satellitaires sont trop lourdes pour le code. La p
 
 1. Un compte Cloudflare gratuit suffit.
 2. `npm install`
-3. Choisir le mot de passe du prof : `npx wrangler secret put HOST_PIN`
+3. Configurer le prof avec `npx wrangler secret put HOST_USER` et `npx wrangler secret put HOST_PIN`. Pour une nouvelle installation vide uniquement, copier `evalq.example.js` sous le nom `evalq.js` si ce dernier est absent.
 4. `npm run deploy`
 
 Les équipes vont à l'adresse du Worker; le prof va à `/host`.
+
+## Créer un quiz depuis ChatGPT
+
+Le [plan, les exemples et le guide d’activation du connecteur MCP](docs/connecteur-chatgpt.md) décrivent la création de brouillons, leur révision et la publication dans le portail du prof. Les évaluations notées restent séparées. Pour déployer une mise à jour du cours, conserver le vrai fichier privé `evalq.js` et les deux secrets `HOST_USER` et `HOST_PIN`.
 
 ## Ajouter un quiz ou une question
 

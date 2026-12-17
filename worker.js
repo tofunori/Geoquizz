@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import { live, handleLive } from "./live.js";
+import { plugin } from "./oauth.js";
 import HOST from "./host.html";
 import PLAY from "./play.html";
 import COMMON from "./common.txt";
@@ -244,8 +246,10 @@ const cleanQ = (q) => {
 const fullQ = (q) => ({ ...q, data: q.thema ? SA : undefined, clim: q.ville ? { t: CLIMAT[q.ville].t, p: CLIMAT[q.ville].p } : undefined });
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url);
+    if (["/mcp", "/authorize", "/register", "/token"].includes(u.pathname) || u.pathname.startsWith("/.well-known/oauth-"))
+      return plugin(req, env, ctx, { pinOk, builtins: QUIZZES, climate: CLIMAT, assetsOf });
     if (u.pathname === "/") return page(PLAY, "text/html");
     if (u.pathname === "/host") return page(HOST, "text/html");
     if (u.pathname === "/corrige") return page(CORRIGE, "text/html");
@@ -316,20 +320,23 @@ export default {
       if (body.byteLength > 900000) return json({ error: "taille" }, 413);
       return stub.fetch("https://do/asset?key=" + key, { method: "PUT", body, headers: { "content-type": req.headers.get("content-type") || "application/octet-stream" } });
     }
-    if (u.pathname === "/api/quizzes") return json(Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, n: z.questions.length, assets: assetsOf(z.questions) })));
+    if (u.pathname === "/api/quizzes") return json([...Object.entries(QUIZZES).map(([id, z]) => ({ id, title: z.title, desc: z.desc, n: z.questions.length, assets: assetsOf(z.questions) })), ...await live(env,"catalog")]);
     if (u.pathname === "/api/corrige" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
       const list = (Z, ev) => Object.entries(Z).map(([id, z]) => ({ id: ev ? "note-" + id : id, eval: ev, title: z.title, desc: z.desc, assets: assetsOf(z.questions), questions: z.questions.map(fullQ) }));
       const EA = await evalAll(env); delete EA.essai;
-      return json([...list(QUIZZES, false), ...list(EA, true)]);
+      return json([...list(QUIZZES, false), ...list(Object.fromEntries((await live(env,"solutions")).map(z => [z.id,z])), false), ...list(EA, true)]);
     }
     if (u.pathname === "/api/new" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
       if (!pinOk(env, b.pin)) return json({ error: "pin" }, 403);
+      if (typeof b.quiz !== "string") return json({error:"quiz"},400);
+      const snapshot = /^live-[a-f0-9]{32}$/.test(b.quiz) ? await live(env,"published",{id:b.quiz}) : null;
+      if (!snapshot && !Object.hasOwn(QUIZZES, b.quiz)) return json({error:"quiz"},404);
       for (let k = 0; k < 6; k++) {
         const code = rid(4), key = rid(16);
-        const r = await env.ROOM.get(env.ROOM.idFromName(code)).fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz }) });
+        const r = await env.ROOM.get(env.ROOM.idFromName(code)).fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, key, quiz: b.quiz, snapshot }) });
         if (r.ok) return json({ code, key });
       }
       return json({ error: "busy" }, 503);
@@ -354,6 +361,7 @@ export class Room extends DurableObject {
       const v = await this.ctx.storage.get(k);
       return v ? new Response(v.b, { headers: { "content-type": v.t, "cache-control": "public, max-age=604800" } }) : json({ error: "absent" }, 404);
     }
+    if (u.hostname === "live") return handleLive(this.ctx.storage, u.pathname.slice(1), await req.json());
     if (u.hostname === "qbank") {
       if (u.pathname === "/set") { const b = await req.json(), all = (await this.ctx.storage.get("bank")) || {}; if (b.v) all[b.quiz] = b.v; else delete all[b.quiz]; await this.ctx.storage.put("bank", all); return json({ ok: true }); }
       return json((await this.ctx.storage.get("bank")) || {});
@@ -367,7 +375,7 @@ export class Room extends DurableObject {
     if (u.pathname === "/init") {
       if (S) return json({ error: "exists" }, 409);
       const b = await req.json();
-      this.S = { code: b.code, key: b.key, phase: "lobby", quiz: QUIZZES[b.quiz] ? b.quiz : "bases", qi: -1, players: {}, opts: null, t0: 0, ends: 0 };
+      this.S = { code: b.code, key: b.key, phase: "lobby", quiz: b.quiz, snapshot: b.snapshot, qi: -1, players: {}, opts: null, t0: 0, ends: 0 };
       await this.save(); await this.ctx.storage.setAlarm(Date.now() + 8 * 3600 * 1000);
       return json({ ok: true });
     }
@@ -452,7 +460,7 @@ export class Room extends DurableObject {
   }
   async alarm() { for (const ws of this.ctx.getWebSockets()) try { ws.close(1000, "fin"); } catch (e) { } await this.ctx.storage.deleteAll(); this.S = null; this.E = null; }
   online() { const s = new Set(); for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a && a.pid) s.add(a.pid); } return s; }
-  QS() { return QUIZZES[this.S.quiz || "bases"].questions; }
+  QS() { return (this.S.snapshot || QUIZZES[this.S.quiz || "bases"]).questions; }
   pubQ() {
     const q = this.QS()[this.S.qi]; if (!q) return null;
     const o = { type: q.type, kind: q.kind, q: q.q, proj: q.proj, grat: q.grat, tissot: q.tissot, fig: q.fig, thema: q.thema, topo: q.topo, sat: q.sat, chart: q.chart, point: q.point, shape: q.shape, reach: q.reach, minA: q.minA, unit: q.unit, prefix: q.prefix, dur: q.dur, opts: this.S.opts };
@@ -464,7 +472,7 @@ export class Room extends DurableObject {
     const S = this.S, on = this.online(), show = S.phase !== "question" && S.phase !== "lobby", q = this.QS()[S.qi];
     const players = Object.entries(S.players).map(([pid, p]) => ({ pid, name: p.name, color: p.color, score: p.score, answered: p.answered, on: on.has(pid), last: show ? p.last : null }))
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-    const m = { t: "state", code: S.code, phase: S.phase, qi: S.qi, n: this.QS().length, title: QUIZZES[S.quiz || "bases"].title, quiz: S.quiz || "bases", players, q: S.phase === "lobby" ? null : this.pubQ(), ends: S.ends, now: Date.now() };
+    const m = { t: "state", code: S.code, phase: S.phase, qi: S.qi, n: this.QS().length, title: (S.snapshot || QUIZZES[S.quiz || "bases"]).title, quiz: S.quiz || "bases", players, q: S.phase === "lobby" ? null : this.pubQ(), ends: S.ends, now: Date.now() };
     if (show && q) m.sol = { lat: q.lat, lon: q.lon, label: q.type === "qcm" ? q.choices[q.ans] : q.ville, ans: q.ans, why: q.why, src: q.ville ? CLIMAT[q.ville].src : q.chart ? q.chart.src : null };
     return m;
   }

@@ -14,3 +14,7 @@ new_sqlite_classes = ["Room"]
 type = "Text"
 globs = ["**/*.txt", "**/*.html"]
 fallthrough = true
+
+# OAuth grants for the ChatGPT connector. Wrangler provisions the namespace.
+[[kv_namespaces]]
+binding = "OAUTH_KV"

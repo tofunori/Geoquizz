@@ -77,6 +77,8 @@ function gate(msg){
      <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span class="badge">${q.n} questions</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
    </div></div></div>`;
   app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>create(b.dataset.q,b));
+  const selected=[...app.querySelectorAll(".tile")].find(b=>b.dataset.q===location.hash.slice(1));
+  if(selected){selected.scrollIntoView({block:"center"});selected.focus();selected.style.outline="3px solid #c8105c"}
 }
 async function create(id,btn){
   const pin=credGet();SEL=id;app.querySelectorAll(".tile").forEach(b=>b.disabled=true);btn.querySelector(".go").textContent="Ouverture…";
