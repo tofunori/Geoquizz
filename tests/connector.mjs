@@ -121,4 +121,5 @@ if(process.env.TEST_UI){
   const html=(await rpc("resources/read",{uri})).contents[0].text;
   const draft=await tool("creer_quiz",data);
   await verifyUI({html,draft,tool,base});
+  await (await import("./consent.mjs")).verifyConsent(base,params,redirect_uri);
 }

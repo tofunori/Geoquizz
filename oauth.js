@@ -14,7 +14,7 @@ async function consent(req, env, pinOk, callback) {
       const { handle, headers } = await oauth.beginConsent(auth);
       headers.set("Content-Type", "text/html; charset=utf-8");
       headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self' https://chatgpt.com; base-uri 'none'");
-      headers.set("Referrer-Policy","no-referrer");
+      headers.set("Referrer-Policy","strict-origin");
       headers.set("Cache-Control","no-store");
       return new Response(`<!doctype html><html lang="fr"><meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1"><title>Connexion à Geoquizz</title>
