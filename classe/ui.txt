@@ -14,7 +14,7 @@ const head='<div class="eyebrow">GEO1118　 /　 Séance 1</div><h1>Portrait gé
 const qr=()=>{const a=qrcode(0,'M');a.addData(publicURL+invite);a.make();return a.createImgTag(6,24,'Code QR de participation')};
 async function geography(){
  if(places)return;
- await Promise.all([400,600,700].map(w=>document.fonts.load(w+' 20px Barlow').catch(()=>[])));
+ await Promise.all([400,600,700].map(w=>document.fonts.load(w+' 20px Inter').catch(()=>[])));
  if(!window.d3||!window.topojson)throw Error('Le fond de carte est indisponible. Recharge la page.');
  data=await (await fetch('/classe/donnees')).json();
  world=topojson.feature(data.atlas,data.atlas.objects.countries);
@@ -185,6 +185,32 @@ function tilePixels(style,z,x,y){
  if(tileCache.size>=96)tileCache.delete(tileCache.keys().next().value);
  tileCache.set(url,promise);return promise
 }
+// Carte des trajets : une ligne qui traverse le bord de la carte semble brisée. On choisit donc le méridien
+// central qui coupe le moins de trajets. À égalité, Greenwich, sinon le plus proche de 72° O.
+function framing(step=mode){
+ const side=v=>(v+540)%360-180,crossing=c=>rows.filter(({record:{from:a,to:b}})=>Math.abs(side(a.x-c)-side(b.x-c))>180).length;
+ let best={centre:0,cut:step<3?0:crossing(0)};
+ for(let i=0;best.cut&&i<=80;i++){const centre=-72+(i%2?-1:1)*Math.ceil(i/2),cut=crossing(centre);if(cut<best.cut)best={centre,cut}}
+ return best
+}
+// En projection Equal Earth, x est proportionnel à la longitude sur chaque parallèle :
+// recentrer le relief revient à décaler chacune de ses lignes.
+const reliefs=new Map();
+function relief(centre){
+ if(!centre)return Promise.resolve('/classe/terre-1.webp');
+ if(!reliefs.has(centre))reliefs.set(centre,(async()=>{
+  const img=new Image();img.src='/classe/terre-1.webp';await img.decode();
+  const c=document.createElement('canvas'),w=c.width=img.naturalWidth,h=c.height=img.naturalHeight,ctx=c.getContext('2d');
+  const ee=d3.geoEqualEarth().scale(1).translate([0,0]),maxX=ee([180,0])[0],maxY=ee([0,-90])[1];
+  for(let y=0;y<h;y++){
+   const lat=ee.invert([0,(2*(y+.5)/h-1)*maxY])[1],full=w*ee([180,lat])[0]/maxX,left=(w-full)/2,moved=full*-centre/360;
+   ctx.drawImage(img,left+full-moved,y,moved-1,1,left,y,moved+1,1);
+   ctx.drawImage(img,left+1,y,full-moved-1,1,left+moved,y,full-moved,1)
+  }
+  return c.toDataURL('image/webp',.92)
+ })().catch(e=>{reliefs.delete(centre);throw e}));
+ return reliefs.get(centre)
+}
 async function raster(style,view,project,W,H,k,[dx,dy],alive){
  const globe=view==='monde',sat=style==='sat';
  const ratio=Math.min(1.65,Math.max(1.15,window.devicePixelRatio||1),Math.sqrt(1300000/(W*H)));
@@ -200,10 +226,10 @@ async function raster(style,view,project,W,H,k,[dx,dy],alive){
   if(globe&&(y<north||y>south))continue;
   let left=0,right=w,u,v,du,dv,stop=0;
   if(globe){
-   const lat=project.invert([W/2,y])[1],edge=project([180,lat])[0];
+   const centre=-project.rotate()[0],lat=project.invert([W/2,y])[1],edge=W/2+Math.abs(project([centre+179.999,lat])[0]-W/2);
    const a=((W-edge)*k+dx)/sx-.5,b=(edge*k+dx)/sx-.5;
    left=Math.max(0,Math.ceil(a));right=Math.min(w,Math.ceil(b));
-   du=512*n/(b-a);dv=0;u=(left-a)*du;v=(90-lat)*scale
+   du=512*n/(b-a);dv=0;u=((left-a)*du+centre/360*512*n+512*n)%(512*n);v=(90-lat)*scale
   }
   for(let i=left;i<right;i++,u+=du,v+=dv){
    if(!globe&&i===stop){
@@ -211,6 +237,7 @@ async function raster(style,view,project,W,H,k,[dx,dy],alive){
     const [a,b]=lonlat(i),[c,d]=lonlat(i+10);
     u=(a+180)*scale;v=(90-b)*scale;du=(c-a)*scale/10;dv=(b-d)*scale/10;stop+=10
    }
+   if(globe&&u>=512*n)u-=512*n;
    if(!(u>=0&&v>=0&&u<512*n&&v<256*n))continue;
    const xTile=u>>8,yTile=v>>8,id=yTile*2*n+xTile;
    let slot=ids.get(id);
@@ -246,7 +273,8 @@ function chart(box,view,onPick,styleSelect){
  let W=box.clientWidth,H=box.clientHeight,k=1,shift=[0,0],pt,generation=0;
  const svg=d3.select(box).html('').append('svg').attr('viewBox',[0,0,W,H]).attr('aria-label','Carte interactive').attr('role','img');
  const draw=svg.append('g'),base=draw.append('g'),lines=draw.append('g'),labels=svg.append('g');
- const project=view==='monde'?d3.geoEqualEarth().fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'}):quebecLambert(W,H,view==='sud',!onPick&&!viewChoice?rows.map(a=>a.record.from):[]);
+ const {centre}=view==='monde'&&!onPick?framing():{centre:0};
+ const project=view==='monde'?d3.geoEqualEarth().rotate([-centre,0]).fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'}):quebecLambert(W,H,view==='sud',!onPick&&!viewChoice?rows.map(a=>a.record.from):[]);
  const path=d3.geoPath(view==='monde'?project:null).digits(2);
  function geo(a,fill,stroke,sw){return base.append('path').datum(a).attr('d',path).attr('fill',fill).attr('stroke',stroke).attr('stroke-width',sw).attr('vector-effect','non-scaling-stroke')}
  let detailed=false,land;
@@ -256,11 +284,12 @@ function chart(box,view,onPick,styleSelect){
   const clip='earth-'+version+'-'+Math.random().toString(36).slice(2);
   svg.append('defs').append('clipPath').attr('id',clip).append('path').attr('d',path(sphere));
   const surface=base.append('image').attr('class','earth').attr('x',left).attr('y',top).attr('width',right-left).attr('height',bottom-top).attr('clip-path','url(#'+clip+')').attr('preserveAspectRatio','none').attr('pointer-events','none');
-  surface.on('error',()=>{surface.remove();land.datum(overview).attr('d',path).attr('fill','#f2f0df');notice('Le relief est indisponible. Le fond vectoriel reste visible.')});
+  const missing=()=>{surface.remove();land.datum(overview).attr('d',path).attr('fill','#f2f0df');notice('Le relief est indisponible. Le fond vectoriel reste visible.')};
+  surface.on('error',missing);
   geo(d3.geoGraticule().step([30,30])(),'none','#5a9097',.62).attr('opacity',.41);
   if(!data.borders)data.borders=topojson.mesh(data.atlas,data.atlas.objects.countries,(a,b)=>a!==b);
   land=geo(data.borders,'none','#526f6d',.74).attr('opacity',.75);
-  surface.attr('href','/classe/terre-1.webp');
+  if(centre)relief(centre).then(url=>surface.attr('href',url),missing);else surface.attr('href','/classe/terre-1.webp');
  }else qcBackdrop(base,project);
  const layer=draw.insert('g',()=>lines.node()).attr('class','alternate').attr('pointer-events','none');
  box.dataset.fond='relief';box.removeAttribute('aria-busy');
@@ -316,7 +345,7 @@ function chart(box,view,onPick,styleSelect){
   const blocked=(l,t,w,h)=>l<6||t<6||l+w>W-6||t+h>H-6||used.some(r=>r.l<l+w+4&&l<r.l+r.w+4&&r.t<t+h+3&&t<r.t+r.h+3);
   function write(word,x,y,type){
    if(!isInside([x,y]))return;
-   const city=type==='city',water=type==='water',size=sz+(city?0:1),font=water?'Times New Roman':'Barlow';
+   const city=type==='city',water=type==='water',size=sz+(city?0:1),font=water?'Times New Roman':'Inter';
    metric.font=(water?'italic ':'600 ')+size+'px "'+font+'",Arial';let w=Math.ceil(metric.measureText(word).width)+10,h=size+7;
    let opts=type==='pin'?[[-w/2,-h-16],[-w/2,16],[16,-h/2],[-w-16,-h/2]]:city?[[8,-h/2],[-w-8,-h/2],[-w/2,-h-7],[-w/2,7]]:[[-w/2,-h/2]];
    for(let [dx,dy] of opts){
@@ -353,7 +382,7 @@ function chart(box,view,onPick,styleSelect){
   labels.selectAll('*').remove();lines.selectAll('*').remove();
   if(onPick){
    let point=pt?xy(pt):[];references(pt?[{l:point[0]-10,t:point[1]-10,w:20,h:20}]:[]);
-   if(pt){let [x,y]=xy(pt);if(!isInside([x,y])){labels.append('text').attr('x',W/2).attr('y',H-18).attr('text-anchor','middle').attr('font-size',14).text('Point hors du cadre');return}labels.append('circle').attr('class','placed-pin').attr('cx',x).attr('cy',y).attr('r',9).attr('fill','#c6451a').attr('stroke','white').attr('stroke-width',3)}
+   if(pt){let [x,y]=xy(pt);if(!isInside([x,y])){labels.append('text').attr('x',W/2).attr('y',H-18).attr('text-anchor','middle').attr('font-size',14).text('Point hors du cadre');return}labels.append('circle').attr('class','placed-pin').attr('cx',x).attr('cy',y).attr('r',9).attr('fill','#c8105c').attr('stroke','white').attr('stroke-width',3)}
    return
   }
   let focus=rows.find(a=>a.id===chosen);
@@ -364,7 +393,7 @@ function chart(box,view,onPick,styleSelect){
    const ordered=rows.filter(a=>a!==focus);if(focus)ordered.push(focus);
    const queue=[],stagger=Math.min(126,2600/Math.max(1,rows.length-1));
    for(const [i,a] of ordered.entries()){
-    const r=a.record,sel=focus===a,stroke=sel?'#bf431d':'#075455';
+    const r=a.record,sel=focus===a,stroke=sel?'#c8105c':'#0e2433';
     const from=[r.from.x,r.from.y],to=[r.to.x,r.to.y];
     const interp=d3.geoInterpolate(from,to), curve=v=>path({type:'LineString',coordinates:[from,v]});
     const duration=sel?1140:740+440*interp.distance/Math.PI;
@@ -399,7 +428,7 @@ function chart(box,view,onPick,styleSelect){
    }
   }
   const callouts=labels.append('g').attr('pointer-events','none');
-  const size=Math.max(13,Math.min(28,Math.floor(W/54))),ht=size+8,used=[],ctx=document.createElement('canvas').getContext('2d');ctx.font='700 '+size+'px Barlow,Arial';
+  const size=Math.max(13,Math.min(28,Math.floor(W/54))),ht=size+8,used=[],ctx=document.createElement('canvas').getContext('2d');ctx.font='700 '+size+'px Inter,Arial';
   const items=rows.map((a,i)=>({a,i,pos:xy(mode===1?a.record.from:a.record.to)})).filter(o=>isInside(o.pos)).sort((a,b)=>a.pos[1]-b.pos[1]);
   for(let {a,i,pos:[x,y]} of items){
    const sel=a===focus,name=a.record.alias,word=name.length>15?name.slice(0,14)+'…':name,w=Math.ceil(ctx.measureText(word).width)+13;
@@ -413,11 +442,11 @@ function chart(box,view,onPick,styleSelect){
    }
    const g=labels.append('g').attr('class','tag'+(sel?' active':spotlight?' muted':'')).attr('role','button').attr('aria-label',name).attr('tabindex',0).on('click',e=>{e.stopPropagation();pick(a.id)}).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a.id)}});
    if(play&&moving&&!spotlight)g.attr('opacity',0).transition().delay(routeTimes.get(a.id)??Math.min(i*28,740)).duration(200).attr('opacity',1);
-   let color=sel?'#af4322':'#0b6662';
+   let color=sel?'#c8105c':'#0e2433';
    if(rect){used.push(rect);const {l,t}=rect;
     const leader=callouts.append('line').attr('stroke',color).attr('opacity',spotlight&&!sel?.12:.64).attr('stroke-width',sel?2.2:1.25).attr('x1',x).attr('y1',y).attr('x2',Math.min(l+w,Math.max(l,x))).attr('y2',t+ht/2);
     if(routeTimes.has(a.id)&&!spotlight)leader.attr('opacity',0).transition().delay(routeTimes.get(a.id)).duration(200).attr('opacity',.64);
-    g.append('rect').attr('x',l).attr('y',t).attr('width',w).attr('height',ht).attr('rx',4).attr('fill',sel?'#963913':'#ffffff').attr('opacity',.97);
+    g.append('rect').attr('x',l).attr('y',t).attr('width',w).attr('height',ht).attr('rx',4).attr('fill',sel?'#c8105c':'#ffffff').attr('opacity',.97);
     g.append('text').attr('x',l+6).attr('y',t+ht*.5+size*.34).attr('font-size',size).text(word)
    }
    g.append('circle').attr('cx',x).attr('cy',y).attr('r',sel?8:5.4).attr('fill',color).attr('stroke','white').attr('stroke-width',2)
@@ -434,7 +463,7 @@ function chart(box,view,onPick,styleSelect){
    onPick(pt);refresh(false)
   }
   const node=svg.node(),cursor=svg.append('g').attr('pointer-events','none').attr('visibility','hidden');
-  for(const [stroke,width] of [['white',4],['#142f39',2]])cursor.append('path').attr('d','M-10 0H10 M0 -10V10').attr('stroke',stroke).attr('stroke-width',width);
+  for(const [stroke,width] of [['white',4],['#0e2433',2]])cursor.append('path').attr('d','M-10 0H10 M0 -10V10').attr('stroke',stroke).attr('stroke-width',width);
   let cx=W/2,cy=H/2;
   svg.attr('role','group').attr('tabindex',0).attr('aria-label',box.dataset.label+'. Flèches pour viser, Entrée pour placer le point.').on('click.select',e=>{
    if(e.defaultPrevented)return;
@@ -448,7 +477,7 @@ function chart(box,view,onPick,styleSelect){
   });
  }
  refresh(true);
- return {view,lastCount:rows.length,refresh,scale:f=>svg.call(zoom.scaleBy,f),reset:()=>svg.call(zoom.transform,d3.zoomIdentity),set(a,center=false){pt=a;if(center&&pt){let [x,y]=marker(a,project),f=view==='monde'?4:Math.min(12,3.1/project.ppk);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))}refresh(false)}}
+ return {view,centre,lastCount:rows.length,refresh,scale:f=>svg.call(zoom.scaleBy,f),reset:()=>svg.call(zoom.transform,d3.zoomIdentity),set(a,center=false){pt=a;if(center&&pt){let [x,y]=marker(a,project),f=view==='monde'?4:Math.min(12,3.1/project.ppk);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))}refresh(false)}}
 }
 
 function zoomButtons(){return '<button type="button" class="minor push" id="less" aria-label="Zoom arrière">−</button><button type="button" class="minor" id="more" aria-label="Zoom avant">+</button><button type="button" class="minor" id="resetMap">Recentrer</button>'}
@@ -634,7 +663,7 @@ function studentMap(box,k,view,styleMenu,initial,onPick,fallback){
    if(km){
     const width=km*span/dist;
     ctx.fillStyle='#ffffffdc';ctx.fillRect(6,H-38,Math.max(64,width+18),32);
-    ctx.fillStyle=ctx.strokeStyle='#153d43';ctx.lineWidth=2;ctx.font='600 13px Barlow,Arial';ctx.textBaseline='middle';
+    ctx.fillStyle=ctx.strokeStyle='#153d43';ctx.lineWidth=2;ctx.font='600 13px Inter,Arial';ctx.textBaseline='middle';
     ctx.fillText(km.toLocaleString('fr-CA')+' km',14,H-27);ctx.beginPath();ctx.moveTo(14,H-17);ctx.lineTo(14,H-12);ctx.lineTo(14+width,H-12);ctx.lineTo(14+width,H-17);ctx.stroke()
    }
   }
@@ -643,7 +672,7 @@ function studentMap(box,k,view,styleMenu,initial,onPick,fallback){
   if(close)used.push([0,H-42,124,H]);
   if(pos)used.push([pos.x-15,pos.y-15,pos.x+15,pos.y+15]);
   const zoom=map.getZoom();
-  ctx.font='600 '+(W<450?13:15)+'px Barlow,Arial';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.font='600 '+(W<450?13:15)+'px Inter,Arial';ctx.textBaseline='middle';ctx.lineJoin='round';
   function label([name,x,y],area=false){
    const p=at(x,y);if(!p)return;
    const width=ctx.measureText(name).width+15;
@@ -857,12 +886,12 @@ function student(){
  <div class="answers">
   <div><label for="alias">Ton prénom ou un pseudonyme</label>
   <input id="alias" required maxlength="23" autocomplete="off" placeholder="Ex. Camille" value="${esc(record.alias)}"></div>
-  <div><label for="why">En une phrase, explique ce qui t’attire là-bas.</label>
+  <div><label for="why">En une phrase, explique ce qui t’attire <span style="white-space:nowrap">là-bas.</span></label>
   <textarea id="why" required rows="2" maxlength="170" placeholder="J’aimerais y aller pour…">${esc(record.why)}</textarea></div>
  </div>
  <label class="check"><input type="checkbox" id="agree" required ${record.agree?'checked':''}>J’accepte la projection de ma réponse en classe et le partage des résultats par région ou pays avec le groupe.</label>
  <details class="privacy"><summary>Confidentialité</summary><p>Choisis une ville ou une région, sans adresse précise. Après l’envoi, les participants voient les totaux par région du Québec ou par pays. Les origines et les destinations sont comptées séparément. Seul ton enseignant voit les réponses individuelles du groupe et peut projeter ton prénom ou pseudo, tes deux points et ta phrase en classe. Les coordonnées sont arrondies au dixième de degré. La carte interactive utilise MapLibre via jsDelivr. Si tu choisis Satellite ou OpenStreetMap, ton navigateur demande les images de la zone affichée à EOX. Pour les fonds Contours, Régions, Pays et Hydrographie, il demande les données de la zone affichée à OpenFreeMap. Tes réponses restent dans Geoquizz. Les réponses en ligne seront supprimées à la fin d’avril 2027.</p></details>
- <div class="entry-actions"><button id="send">${hasSaved?'Mettre à jour ma réponse':'Envoyer ma réponse'}</button>${hasSaved?'<button type="button" class="link" id="cancelEdit">Annuler</button>':''}</div>
+ <div class="entry-actions"><button id="send" class="go">${hasSaved?'Mettre à jour ma réponse':'Envoyer ma réponse'}</button>${hasSaved?'<button type="button" class="link" id="cancelEdit">Annuler</button>':''}</div>
  </form></div>`,true);
  const form=$('#journey'),area=$('#area');
  if(draft.from)area.value=south(draft.from)?'sud':qcArea(draft.from)?'qc':'monde';
@@ -954,7 +983,7 @@ async function participate(){
 }
 
 function login(msg=''){
- screen=false;layout(head+'<h2>Espace prof</h2><form><label for="author">Nom d’utilisateur Geoquizz</label><input id="author" required autocomplete="username"><label for="pwd">Mot de passe</label><input id="pwd" type="password" required autocomplete="current-password"><p role="alert">'+esc(msg)+'</p><button>Continuer</button></form><p class="foot"><a href="/host">Retour à Geoquizz</a></p>');
+ screen=false;layout(head+'<h2>Espace prof</h2><form><label for="author">Nom d’utilisateur Geoquizz</label><input id="author" required autocomplete="username"><label for="pwd">Mot de passe</label><input id="pwd" type="password" required autocomplete="current-password"><p role="alert">'+esc(msg)+'</p><button class="go">Continuer</button></form><p class="foot"><a href="/host">Retour à Geoquizz</a></p>');
  $('form').onsubmit=async e=>{e.preventDefault();pin=$('#author').value.trim()+':'+$('#pwd').value;await dashboard()}
 }
 async function dashboard(){
@@ -962,7 +991,7 @@ async function dashboard(){
  try{count=await api('count')}catch(e){return login(e.message)}
  if(!window.qrcode)throw Error('Chargement de la carte interrompu. Recharge la page.');
  invite=count.invite;open=count.open;
- layout(head+'<p>Activité de présentation · Séance 1 · Accès prof</p><div class="dash"><section class="panel"><p class="eyebrow">Participation</p><div class="big" id="count">'+count.count+'</div><p id="status"></p><div class="row"><button id="present">Présenter la carte</button><button id="review" class="minor">Modérer</button><button class="minor" id="demo">Démo · 25 réponses fictives</button></div><div class="space"><button class="link" id="close"></button></div><button class="minor" id="export">Enregistrer les points · GeoJSON</button><p class="muted foot">Export privé avec prénoms ou pseudonymes et motivations. Données en ligne conservées jusqu’au 30 avril 2027 inclus.</p></section><section class="panel"><div class="eyebrow">Lien pour le groupe</div><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><button id="copy">Copier le lien</button><p class="muted foot">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, appuie sur la flèche droite pour avancer et sur R pour recommencer.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
+ layout(head+'<p>Activité de présentation · Séance 1 · Accès prof</p><div class="dash"><section class="panel"><p class="eyebrow">Participation</p><div class="big" id="count">'+count.count+'</div><p id="status"></p><div class="row"><button id="present" class="go">Présenter la carte</button><button id="review" class="minor">Modérer</button><button class="minor" id="demo">Démo · 25 réponses fictives</button></div><div class="space"><button class="link" id="close"></button></div><button class="minor" id="export">Enregistrer les points · GeoJSON</button><p class="muted foot">Export privé avec prénoms ou pseudonymes et motivations. Données en ligne conservées jusqu’au 30 avril 2027 inclus.</p></section><section class="panel"><div class="eyebrow">Lien pour le groupe</div><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><button id="copy">Copier le lien</button><p class="muted foot">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, appuie sur la flèche droite pour avancer et sur R pour recommencer.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
  try{sessionStorage.setItem('quizPin',pin)}catch{}
  $('#logout').onclick=()=>{pin='';try{sessionStorage.removeItem('quizPin')}catch{}login()};
  const sync=o=>{open=o.open;$('#count').textContent=o.count;$('#status').textContent=open?'Collecte ouverte · actualisation automatique':'Collecte fermée';$('#close').textContent=open?'Fermer la collecte':'Rouvrir la collecte'};
@@ -985,10 +1014,10 @@ async function moderate(){
 function mapView(){if(mode===1&&viewChoice)return viewChoice;if(mode!==1||!rows.length)return mode===1?'qc':'monde';if(rows.every(({record:{from:p}})=>p.x>=-80.1&&p.x<=-61&&p.y>=44.8&&p.y<=51.4))return 'sud';return rows.every(a=>qcArea(a.record.from))?'qc':'monde'}
 function pick(id){if(!id||id===chosen){chosen='';if(mode===4)mode=3;updateView(false);return}chosen=id;if(mode===3)mode=4;updateView(false,true)}
 function updateView(redraw,trace=false){
- let a=rows.find(t=>t.id===chosen);if(!a)chosen='';
+ let a=rows.find(t=>t.id===chosen);if(!a)chosen='';const {centre,cut}=framing();if(mode===2)relief(framing(3).centre).catch(()=>{});
  const heading=['Portrait géographique de notre classe','Nos lieux d’origine','Nos destinations de rêve','De nos origines à nos destinations','Les motivations'][mode];
  $('#title').textContent=heading;$('#step').textContent=mode+' / 4';$('#replay').hidden=mode<3||!rows.length;$('#together').hidden=mode!==4;$('#replay').textContent=mode===4?'Rejouer le trajet':'Rejouer les trajets';
- $('#start').textContent='↺ Recommencer';$('#view').hidden=mode!==1;$('#view').value=mapView();$('#names').hidden=!mode;$('#names').textContent=namesOn?'Masquer les noms':'Afficher les noms';$('#names').title='Afficher ou masquer les noms géographiques';$('#names').setAttribute('aria-pressed',String(namesOn));$('#prof-menus').hidden=!mode;$('#projection').textContent=mapView()==='monde'?'Equal Earth · superficies conservées':'Québec Lambert · EPSG:32198';$('.ctrl .tools').hidden=!mode;
+ $('#start').textContent='↺ Recommencer';$('#view').hidden=mode!==1;$('#view').value=mapView();$('#names').hidden=!mode;$('#names').textContent=namesOn?'Masquer les noms':'Afficher les noms';$('#names').title='Afficher ou masquer les noms géographiques';$('#names').setAttribute('aria-pressed',String(namesOn));$('#prof-menus').hidden=!mode;$('#projection').textContent=mapView()==='monde'?'Equal Earth'+(centre?' centrée à '+-centre+'° O':'')+' · superficies conservées':'Québec Lambert · EPSG:32198';$('.ctrl .tools').hidden=!mode;
  $('#prev').disabled=mode===(demo?1:0);$('#advance').disabled=mode===4;
  $('#advance').textContent=['Dévoiler les origines →','Voir les destinations →','Relier les lieux →','Lire les motivations →','Fin'][mode];
  $('#select').classList.toggle('hide',!mode||!rows.length);
@@ -997,14 +1026,14 @@ function updateView(redraw,trace=false){
  const info=$('#info');info.textContent='';
  if(a&&mode){
   const lead=document.createElement('strong');lead.textContent=a.record.alias+' · '+(mode===1?a.record.from.name:mode===2?a.record.to.name:a.record.from.name+' → '+a.record.to.name);info.append(lead);if(mode===4)info.append('　« '+a.record.why+' »')
- }else info.textContent=mode===0?'':!rows.length?'En attente des réponses…':mode===3?'Clique sur un prénom pour découvrir sa motivation.':mode===4?'Choisis un prénom.':'';
+ }else info.textContent=mode===0?'':!rows.length?'En attente des réponses…':mode===3?'Clique sur un prénom pour découvrir sa motivation.'+(cut?' Une ligne coupée au bord continue de l’autre côté.':''):mode===4?'Choisis un prénom.':'';
  if(mode===2&&!a&&rows.length)info.textContent='Choisis un prénom pour découvrir sa destination.';if(mode===1&&!a&&rows.length)info.textContent='Choisis un prénom pour situer son lieu d’origine.';$('#info').style.visibility=mode?'visible':'hidden';
- if(!mode){$('#screen').removeAttribute('aria-busy');$('#screen').innerHTML='<div style="width:100%;height:100%;display:grid;place-items:center;background:#eef4f2;text-align:center"><div><div style="max-width:min(42vh,62vw);margin:auto">'+qr()+'</div><h2>Participer à la carte</h2><p>GEO1118 · Séance 1</p></div></div>';$('#screen img').style.cssText='width:100%;height:auto';activeMap=null;return}
- const view=mapView();if(redraw||!activeMap||activeMap.view!==view||(mode===1&&!viewChoice&&activeMap.lastCount!==rows.length))activeMap=chart($('#screen'),view,null,$('#prof-style'));else activeMap.refresh(trace)
+ if(!mode){$('#screen').removeAttribute('aria-busy');$('#screen').innerHTML='<div style="width:100%;height:100%;display:grid;place-items:center;background:#f3f6f8;text-align:center"><div><div style="max-width:min(42vh,62vw);margin:auto">'+qr()+'</div><h2>Participer à la carte</h2><p>GEO1118 · Séance 1</p></div></div>';$('#screen img').style.cssText='width:100%;height:auto';activeMap=null;return}
+ const view=mapView();if(redraw||!activeMap||activeMap.view!==view||activeMap.centre!==(view==='monde'?centre:0)||(mode===1&&!viewChoice&&activeMap.lastCount!==rows.length))activeMap=chart($('#screen'),view,null,$('#prof-style'));else activeMap.refresh(trace)
 }
 async function present(simulate=false){
  await geography();demo=simulate;namesOn=true;viewChoice='';screen=true;mode=demo?(Number(new URLSearchParams(location.search).get('etape'))===3?3:1):0;chosen='';all=[];rows=[];
- layout('<div class="bar"><h1 id="title"></h1><div class="row"><span id="number"></span><button id="fs" class="minor">Plein écran</button><button id="exit" class="minor">Quitter</button></div></div><div id="screen" class="map screen"></div><div class="bottom"><p id="info" aria-live="polite"></p><select id="select" aria-label="Choisir un prénom"></select><div id="prof-menus">'+menu('prof-style','de la classe')+'<small id="projection"></small></div></div><div class="ctrl"><div class="row"><button class="minor" id="start">↺ Recommencer</button><button class="minor" id="prev">← Retour</button><span id="step"></span></div><div class="tools"><select id="view" aria-label="Cadrage"><option value="qc">Québec entier</option><option value="sud">Sud du Québec</option><option value="monde">Monde</option></select><button class="minor" id="names"></button>'+zoomButtons()+'</div><button id="replay" class="minor" hidden>Rejouer les trajets</button><button id="together" hidden>Tous les trajets</button><button id="advance"></button></div>',true);
+ layout('<div class="bar"><h1 id="title"></h1><div class="row"><span id="number"></span><button id="fs" class="minor">Plein écran</button><button id="exit" class="minor">Quitter</button></div></div><div id="screen" class="map screen"></div><div class="bottom"><p id="info" aria-live="polite"></p><select id="select" aria-label="Choisir un prénom"></select><div id="prof-menus">'+menu('prof-style','de la classe')+'<small id="projection"></small></div></div><div class="ctrl"><div class="row"><button class="minor" id="start">↺ Recommencer</button><button class="minor" id="prev">← Retour</button><span id="step"></span></div><div class="tools"><select id="view" aria-label="Cadrage"><option value="qc">Québec entier</option><option value="sud">Sud du Québec</option><option value="monde">Monde</option></select><button class="minor" id="names"></button>'+zoomButtons()+'</div><button id="replay" class="minor" hidden>Rejouer les trajets</button><button id="together" hidden>Tous les trajets</button><button id="advance" class="go"></button></div>',true);
  $('#number').classList.toggle('demo',demo);if(demo)$('#exit').textContent='Quitter la démo';let gen=version,busy=false,seq=0;
  async function refresh(force=false){
   let ticket=++seq;try{
@@ -1067,7 +1096,7 @@ function groupResults(box){
   const label=f=>qcMap?f.properties.RES_NM_REG:f.fr;
   const count=f=>counts.get(code(f))||0;
   const max=Math.max(2,...counts.values());
-  const colour=n=>d3.interpolateRgb('#6bc7b6','#004942')(Math.sqrt((n-1)/(max-1)));
+  const colour=n=>d3.interpolateRgb('#f0a9c7','#8a0a3f')(Math.sqrt((n-1)/(max-1)));
   const active=features.filter(count).sort((a,b)=>count(b)-count(a)||label(a).localeCompare(label(b),'fr'));
   const total=active.reduce((s,f)=>s+count(f),0);
   const frame=$('#group-map'),W=frame.clientWidth,H=frame.clientHeight;
@@ -1092,7 +1121,7 @@ function groupResults(box){
    layer.append('path').attr('d',path(d3.geoGraticule().step([30,30])())).attr('fill','none').attr('stroke','#b3cfd9').attr('stroke-width',.5)
   }
   const regions=layer.selectAll('.territory').data(features).join('path').attr('class','territory').attr('d',path).attr('vector-effect','non-scaling-stroke')
-   .attr('stroke',f=>count(f)?'#124944':'#819e9c').attr('stroke-width',qcMap ? .8 : .45)
+   .attr('stroke',f=>count(f)?'#5c0a2c':'#819e9c').attr('stroke-width',qcMap ? .8 : .45)
    .attr('fill-opacity',f=>qcMap&&!count(f) ? .38 : 1).attr('fill',f=>count(f)?colour(count(f)):'#fcf9f1');
   const picking=layer.append('g').attr('pointer-events','none');
   zoom=d3.zoom().scaleExtent([1,60]).translateExtent([[-W*.1,-H*.1],[W*1.1,H*1.1]]).on('zoom',e=>layer.attr('transform',e.transform));
@@ -1104,7 +1133,7 @@ function groupResults(box){
    opts.attr('aria-pressed',g=>g===f);
    picking.selectAll('*').remove();
    if(f){
-    picking.append('path').attr('d',path(f)).attr('fill','#df8048').attr('stroke','#73330c').attr('stroke-width',1.3).attr('vector-effect','non-scaling-stroke');
+    picking.append('path').attr('d',path(f)).attr('fill','#0e2433').attr('stroke','#fff').attr('stroke-width',1.3).attr('vector-effect','non-scaling-stroke');
     $('#readout').textContent=label(f)+' · '+count(f)+' réponse'+(count(f)>1?'s':'');
     if(pan){
      const [[x,y],[x1,y1]]=path.bounds(f),s=Math.max(1,Math.min(55,.68*Math.min(W/(x1-x),H/(y1-y))));

@@ -1,8 +1,8 @@
 import regionalAtlas from "./regions.txt";
 import backdrops from "./fonds.txt";
 import relief from "./terre.txt";
-import barlow from "./barlow.txt";
-const fonts=JSON.parse(barlow);
+import typefaces from "./polices.txt";
+const fonts=JSON.parse(typefaces);
 import province from "./lambert7.txt";
 import valley from "./lambert9.txt";
 import html from "./page.html";
@@ -31,8 +31,8 @@ export async function classPage(req,env,refuse,invite){
  if(p==='/classe'||p==='/classe/'||p==='/classe/prof')return reply(html,200,'text/html');
  if(p==='/classe/regions-1.json')return asset(regionalAtlas,'application/json');
  if(p==='/classe/fonds-1.json')return asset(backdrops,'application/json');
- if(p==='/classe/barlow-license')return reply(fonts.license,200,'text/plain');
- const font=p.match(/^\/classe\/barlow-(400|600|700)\.woff2$/);
+ if(p==='/classe/polices-licence')return reply(fonts.license,200,'text/plain');
+ const font=p.match(/^\/classe\/(inter|bricolage|mono)\.woff2$/);
  if(font)return new Response(Uint8Array.from(atob(fonts[font[1]]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'font/woff2','Cache-Control':'public, max-age=2592000'}});
  if(p==='/classe/terre-1.webp'||p==='/classe/quebec-1.webp'||p==='/classe/vallee-1.webp'){
   const buf=Uint8Array.from(atob(p.includes('terre')?relief:p.includes('quebec')?province:valley),c=>c.charCodeAt(0));

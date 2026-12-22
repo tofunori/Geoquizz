@@ -112,7 +112,7 @@ Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur
 
 ## Activités de la séance 1
 
-- **Portrait de la classe.** Chaque étudiant donne un prénom ou un pseudonyme, deux lieux et une phrase. Le serveur arrondit les coordonnées au dixième de degré. Les autres étudiants reçoivent seulement des totaux par région ou par pays. Le serveur efface toutes les réponses le 1er mai 2027 à minuit. Cette date et le nom du groupe sont écrits dans `classe/module.js` : change-les pour une autre session.
+- **Portrait de la classe.** Chaque étudiant donne un prénom ou un pseudonyme, deux lieux et une phrase. Le serveur arrondit les coordonnées au dixième de degré. Les autres étudiants reçoivent seulement des totaux par région ou par pays. Pour les étapes 3 et 4, la carte du monde change de méridien central afin de couper le moins de trajets possible. Le serveur efface toutes les réponses le 1er mai 2027 à minuit. Cette date et le nom du groupe sont écrits dans `classe/module.js` : change-les pour une autre session.
 - **Cartes historiques.** Huit équipes au plus envoient une carte publiée avant 1950 et cinq réponses. Le serveur efface la galerie 48 heures après la première ouverture des envois.
 
 Les pages `/classe/prof#demo` et `/atelier/prof#demo` montrent des réponses fictives, sans connexion.

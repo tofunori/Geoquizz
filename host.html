@@ -70,7 +70,7 @@ function gate(msg){
        <a class="btn" href="/evaluation">${z?(now?"Lancer le quiz noté":"Ouvrir les quiz notés"):"Écrire les questions"}</a><hr>
        <div class="nxt"><span>${after?`Ensuite : Quiz ${ix+2}, ${jourQ(after[1])}`:"C'est le dernier quiz de la session."}</span><span>${after?(za?pl(za.n,"question"):"Questions à venir"):""}</span></div></div>`
       :`<div class="today"><span class="mono">Quiz notés</span><h2>La session est terminée</h2><a class="btn" href="/evaluation">Voir les quiz notés</a></div>`}
-     <div class="tools"><span class="mono">Outils</span><a href="/atelier/prof">Galerie des cartes historiques · Séance 1 <span>→</span></a><a href="/classe/prof">Notre géographie collective · Séance 1 <span>→</span></a><a href="/evaluation">Les 10 quiz notés : lancer, voir, modifier <span>→</span></a><a href="/corrige">Corrigé de tous les quiz <span>→</span></a><a href="/e" target="_blank">Page des étudiants (quiz notés) <span>→</span></a></div>
+     <div class="tools"><span class="mono">Outils</span><a href="/atelier/prof">Galerie des cartes historiques · Séance 1 <span>→</span></a><a href="/classe/prof">Portrait géographique de notre classe · Séance 1 <span>→</span></a><a href="/evaluation">Les 10 quiz notés : lancer, voir, modifier <span>→</span></a><a href="/corrige">Corrigé de tous les quiz <span>→</span></a><a href="/e" target="_blank">Page des étudiants (quiz notés) <span>→</span></a></div>
    </div><div class="dmain">
      <div class="dhead"><div><span class="mono">Jeu en direct · en équipes · pas noté</span><h2>Choisis un quiz et joue</h2></div><span class="badge">${QZ.length} quiz</span></div>
      <p class="err">${msg||""}</p>

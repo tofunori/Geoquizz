@@ -52,14 +52,14 @@ export async function atelierPage(req,env,refuse,invite){
  if(!b||typeof b.op!=="string")return fail("Requête invalide.");
  const {op,team}=b;
  if(["read","open","close","release","hide","show","clear"].includes(op)){
-  const no=await refuse(b.pin);if(no)return fail(no.error||"Vérifiez vos identifiants prof.",no.status);
+  const no=await refuse(b.pin);if(no)return fail(no.error||"Vérifie tes identifiants prof.",no.status);
   // Même format que dans ui.txt : sans lui, le code QR mènerait les équipes à une page fermée.
   if(op==="read"&&!/^[a-f0-9]{32}$/.test(invite||""))return fail("Le secret INVITE_ATELIER est absent ou mal formé. Voir docs/guide.md.",503);
   const res=await room(env,{op,team,revision:b.revision});
   if(op==="read"&&res.ok)return send({...await res.json(),invite});
   return res;
  }
- if(!invite||invite!==b.invite)return fail("Utilisez le code QR du cours.",403);
+ if(!invite||invite!==b.invite)return fail("Utilise le code QR du cours.",403);
  if(typeof b.key!=="string"||!/^[a-f0-9]{32}$/.test(b.key))return fail("Identifiant manquant.");
  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(b.key));
  const owner=Array.from(new Uint8Array(hash)).join(".");
@@ -67,14 +67,14 @@ export async function atelierPage(req,env,refuse,invite){
   const status=await room(env,{op:"status",owner});
   if(!(await status.json()).open)return fail("L’atelier est fermé.",409);
   const id=await identify(clean(b.url,1800)).catch(()=>null);
-  if(!idOK(id))return fail("Ouvrez une carte dans David Rumsey et copiez l’adresse de sa fiche (detail/RUMSEY…).");
+  if(!idOK(id))return fail("Ouvre une carte dans David Rumsey et copie l’adresse de sa fiche (detail/RUMSEY…).");
   return send(await metadata(id));
  }
  if(op==="status")return room(env,{op,owner});
  if(op!=="save")return fail("Action inconnue.");
  const rec=b.record||{},year=Number(rec.year);
  const item={team,id:rec.id,year,title:clean(rec.title,110),author:clean(rec.author,90),answers:Array.isArray(rec.answers)?rec.answers.map(a=>clean(a,270)):[]};
- if(!idOK(item.id)||!item.title||!item.author||!Number.isInteger(year)||year<1||year>=1950||item.answers.length!==5||item.answers.some(a=>!a))return fail("Vérifiez la notice, la date avant 1950 et les cinq réponses.");
+ if(!idOK(item.id)||!item.title||!item.author||!Number.isInteger(year)||year<1||year>=1950||item.answers.length!==5||item.answers.some(a=>!a))return fail("Vérifie la notice, la date avant 1950 et les cinq réponses.");
  return room(env,{op,owner,team,item,revision:b.revision});
 }
 export async function atelierStore(store,b){
@@ -88,17 +88,17 @@ export async function atelierStore(store,b){
   switch(b.op){
    case "save":
     if(!state.open)return fail("Les envois sont fermés.",409);
-    if(b.revision!==state.revision)return fail("La séance a changé. Rechargez la page.",409);
-    if(row&&row!==own)return fail("Ce numéro d’équipe est déjà utilisé. Choisissez un numéro libre.",409);
+    if(b.revision!==state.revision)return fail("La séance a changé. Recharge la page.",409);
+    if(row&&row!==own)return fail("Ce numéro d’équipe est déjà utilisé. Choisis un numéro libre.",409);
     if(own&&own!==row)return fail("Cet appareil a déjà envoyé la carte d’une autre équipe.",409);
     rows[b.team]={owner:b.owner,item:b.item,hidden:row?.hidden||false};break;
    case "open":state.open=true;if(!state.expires){state.expires=Date.now()+48*3600000;await tx.setAlarm(state.expires)}break;
    case "close":state.open=false;break;
    case "hide":case "show":case "release":
-    if(!row||b.revision!==state.revision)return fail("Actualisez la galerie.",409);
+    if(!row||b.revision!==state.revision)return fail("Actualise la galerie.",409);
     if(b.op==="release")delete rows[b.team];else row.hidden=b.op==="hide";break;
    case "clear":
-    if(b.revision!==state.revision)return fail("Actualisez la galerie.",409);
+    if(b.revision!==state.revision)return fail("Actualise la galerie.",409);
     state.rows={};state.open=false;state.expires=0;state.revision++;await tx.deleteAlarm();break;
    default:return fail("Action non reconnue.");
   }

@@ -2,7 +2,7 @@
 'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),prof=location.pathname==='/atelier/prof',demo=prof&&location.hash==='#demo';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const qs=['Qui a produit cette carte et quand ?','À qui servait-elle et dans quel but ?','Quelle technique a permis de la réaliser ?','Que met-elle en évidence ? Qu’omet-elle ?','Quelle question poseriez-vous à des élèves du secondaire devant cette carte ?'];
+const qs=['Qui a produit cette carte et quand ?','À qui servait-elle et dans quel but ?','Quelle technique a permis de la réaliser ?','Que met-elle en évidence ? Qu’omet-elle ?','Quelle question poserais-tu à des élèves du secondaire devant cette carte ?'];
 const root='https://www.davidrumsey.com/luna/servlet/',source=id=>root+'detail/RUMSEY~8~1~'+id,urlImg=(id,w)=>root+'iiif/RUMSEY~8~1~'+id+'/full/'+w+',/0/default.jpg';
 const link=(url,title,css='')=>`<a target="_blank" rel="noopener noreferrer" class="${css}" href="${esc(url)}">${esc(title)}</a>`;
 const btn=(action,label,css='',extra='')=>`<button type="button" data-action="${action}" class="${css}" ${extra}>${esc(label)}</button>`;
@@ -18,11 +18,11 @@ const action=(id,f)=>{$(id).onclick=async e=>{const el=e.currentTarget;try{el.di
 async function api(op,data={}){
  if(demo)throw Error('Démonstration locale');
  const r=await fetch('/atelier/api',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(18000),body:JSON.stringify({op,...(prof?{pin}:{invite,key}),...data})});
- const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw Object.assign(Error(j.error||'Service indisponible. Réessayez.'),{status:r.status});return j;
+ const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw Object.assign(Error(j.error||'Service indisponible. Réessaie.'),{status:r.status});return j;
 }
 function status(t){return `<div class="status ${t?'live':''}">${t?'Envois ouverts':'Envois fermés'}</div>`}
 function student(){
- if(!/^[a-f0-9]{32}$/.test(invite)){app.innerHTML='<div class="narrow"><h1>Les cartes de la classe</h1><p>Scannez le code QR de la diapo 50 ou demandez le lien de l’atelier à votre enseignant.</p></div>';return}
+ if(!/^[a-f0-9]{32}$/.test(invite)){app.innerHTML='<div class="narrow"><h1>Galerie des cartes historiques</h1><p>Scanne le code QR de la diapo 50 ou demande le lien de l’atelier à ton enseignant.</p></div>';return}
  const draftKey='atelier50-'+invite;
  function stash(d){if(d)d.expiry=Date.now()+10800000;mem(draftKey,d?JSON.stringify(d):null,sessionStorage)}
  function restore(){try{const o=JSON.parse(mem(draftKey,undefined,sessionStorage));if(o?.expiry>Date.now()&&o.revision===info.revision)return o}catch{}return {}}
@@ -31,34 +31,34 @@ function student(){
   clearTimeout(poll);
   try{info=await api('status');
    if(info.mine){draft=info.mine;done();return}
-   if(!info.open){app.innerHTML=`<div class="narrow">${heading}<p class="lead">L’atelier est fermé. Cette page s’actualisera dès que votre enseignant ouvrira les envois.</p>${link('https://www.davidrumsey.com/','Explorer la collection ↗','btn')}</div>`;poll=setTimeout(load,5000);return}
+   if(!info.open){app.innerHTML=`<div class="narrow">${heading}<p class="lead">L’atelier est fermé. Cette page s’actualisera dès que ton enseignant ouvrira les envois.</p>${link('https://www.davidrumsey.com/','Explorer la collection ↗','btn')}</div>`;poll=setTimeout(load,5000);return}
    draft=restore();form();
   }catch(e){app.innerHTML=`<div class="narrow">${heading}<p class="error">${esc(e.message)}</p><button id="again">Réessayer</button></div>`;action('#again',load)}
  }
  function done(){
   const t=info.mine;stash(null);
-  app.innerHTML=`<div class="narrow"><div class="kicker">Équipe ${t.team} · Carte envoyée</div><h1>${esc(t.title)}</h1><p>${esc(t.author)} · ${t.year}</p><img class="preview" alt="Carte transmise" src="${urlImg(t.id,1200)}"><p>Votre enseignant peut maintenant projeter la carte et les réponses. Préparez une présentation d’une minute à partir d’un détail.</p><div class="row">${link(source(t.id),'Agrandir la carte ↗','btn')}${info.open?'<button id="edit">Modifier notre réponse</button>':''}</div><section>${qs.map((q,i)=>`<b>${q}</b><p>${esc(t.answers[i])}</p>`).join('')}</section></div>`;
+  app.innerHTML=`<div class="narrow"><div class="kicker">Équipe ${t.team} · Carte envoyée</div><h1>${esc(t.title)}</h1><p>${esc(t.author)} · ${t.year}</p><img class="preview" alt="Carte transmise" src="${urlImg(t.id,1200)}"><p>Ton enseignant peut maintenant projeter la carte et les réponses. Prépare avec ton équipe une présentation d’une minute à partir d’un détail.</p><div class="row">${link(source(t.id),'Agrandir la carte ↗','btn')}${info.open?'<button id="edit">Modifier notre réponse</button>':''}</div><section>${qs.map((q,i)=>`<b>${q}</b><p>${esc(t.answers[i])}</p>`).join('')}</section></div>`;
   if($('#edit'))action('#edit',()=>{draft={...t,url:source(t.id)};form()});focus()
  }
  function form(){
-  app.innerHTML=`<form>${heading}<p>Choisissez une carte d’avant 1950. Vous pouvez chercher un lieu de votre portrait Geoquizz.</p>
+  app.innerHTML=`<form>${heading}<p>Choisis avec ton équipe une carte d’avant 1950. Tu peux chercher un lieu de ton portrait Geoquizz.</p>
   <label for="team">Numéro d’équipe</label><select id="team" required ${info.mine?'disabled':''}><option value="">Choisir une équipe</option>${teamOptions.map(n=>{let taken=info.taken.includes(n)&&info.mine?.team!==n;return `<option value="${n}" ${taken?'disabled':+draft.team===n?'selected':''}>Équipe ${n}${taken?' · déjà envoyée':''}</option>`}).join('')}</select>
   <section class="rule">${link('https://www.davidrumsey.com/','Explorer la collection David Rumsey ↗','btn')}
   <label for="url">Lien de la carte</label><div class="row"><input type="url" id="url" placeholder="https://www.davidrumsey.com/…" maxlength="1800" required value="${esc(draft.url)}"><button type="button" class="primary" id="lookup">Aperçu</button></div>
-  <small>Ouvrez la fiche d’une carte et copiez son adresse dans la barre du navigateur.</small>
+  <small>Ouvre la fiche d’une carte et copie son adresse dans la barre du navigateur.</small>
   <p id="error" class="error" role="alert"></p></section><div id="fields"></div></form>`;
   const read=()=>{draft.team=+$('#team').value;draft.url=$('#url').value.trim();draft.revision=info.revision;
    if($('#title')){for(const k of ['title','author','year'])draft[k]=$('#'+k).value;draft.answers=qs.map((_,i)=>$('#q'+i).value)}
    stash(draft)
   };
   function fields(){
-   $('#fields').innerHTML=`<img class="preview" src="${urlImg(draft.id,960)}" id="pic" alt="Aperçu de votre carte"><p id="unavailable" hidden>Image indisponible. Vérifiez la fiche de la carte ou choisissez-en une autre.</p>${link(source(draft.id),'Vérifier la notice originale ↗')}
-   <p>Vérifiez le titre, l’auteur et l’année. Si l’auteur est inconnu, indiquez-le.</p>
+   $('#fields').innerHTML=`<img class="preview" src="${urlImg(draft.id,960)}" id="pic" alt="Aperçu de ta carte"><p id="unavailable" hidden>Image indisponible. Vérifie la fiche de la carte ou choisis-en une autre.</p>${link(source(draft.id),'Vérifier la notice originale ↗')}
+   <p>Vérifie le titre, l’auteur et l’année. Si l’auteur est inconnu, indique-le.</p>
    <label for="title">Titre de la carte</label><input required maxlength="110" id="title" value="${esc(draft.title)}">
    <div class="row"><div><label for="author">Auteur ou organisme</label><input required id="author" maxlength="90" value="${esc(draft.author)}"></div><div><label for="year">Année de la carte</label><input type="number" inputmode="numeric" required min="1" max="1949" id="year" value="${esc(draft.year)}"></div></div>
-   <section class="rule"><h2>Faire parler la carte</h2><p>Une phrase par réponse. Appuyez-vous sur un détail visible ou sur la notice. Signalez ce qui reste incertain.</p>
+   <section class="rule"><h2>Faire parler la carte</h2><p>Une phrase par réponse. Appuie-toi sur un détail visible ou sur la notice. Signale ce qui reste incertain.</p>
    ${qs.map((q,i)=>`<label for="q${i}"><b>${i+1}</b>${q}</label><textarea maxlength="270" rows="2" required id="q${i}">${esc(draft.answers?.[i])}</textarea>`).join('')}</section>
-   <p><small>Votre enseignant pourra projeter la carte et vos réponses. N’inscrivez aucun nom d’élève. Effacement automatique 48 h après l’ouverture de la salle.</small></p>
+   <p><small>Ton enseignant pourra projeter la carte et les réponses. N’inscris aucun nom d’élève. Effacement automatique 48 h après l’ouverture de la salle.</small></p>
    <p id="problem" role="alert" class="error"></p><button id="save" class="primary wide" type="submit">Envoyer notre carte</button>`;
    $('#pic').onerror=()=>{$('#unavailable').hidden=false}
   }
@@ -76,7 +76,7 @@ function student(){
      r.title||=(get('Short Title')||j.label||'').slice(0,110);r.author||=get('Author').slice(0,90);r.year||=get('Date').match(/\b[12]\d{3}\b/)?.[0]||'';
     }catch{}
     if(url!==draft.url)return;
-    if(draft.id!==r.id)Object.assign(draft,r);fields();read();if(!r.year||!r.title)toast('Complétez les informations manquantes à partir de la notice.');$('#fields').scrollIntoView({behavior:'smooth'})
+    if(draft.id!==r.id)Object.assign(draft,r);fields();read();if(!r.year||!r.title)toast('Complète les informations manquantes à partir de la notice.');$('#fields').scrollIntoView({behavior:'smooth'})
    }catch(e){$('#error').textContent=e.message}finally{$('#lookup').textContent='Aperçu'}
   });
   $('form').onsubmit=async e=>{e.preventDefault();if(!draft.id){$('#lookup').click();return}read();const s=$('#save');s.disabled=true;
@@ -102,7 +102,7 @@ function samples(){
 }
 function login(message=''){
  clearTimeout(poll);pin='';mem('quizPin',null,sessionStorage);document.body.classList.remove('view');$('#mode').textContent='Espace prof';
- app.innerHTML=`<form><div class="kicker">GEO1118 · Atelier de cartographie</div><h1>Les cartes de la classe</h1><p>Utilisez vos identifiants prof Geoquizz pour ouvrir les envois ou projeter la galerie.</p>
+ app.innerHTML=`<form><div class="kicker">GEO1118 · Atelier de cartographie</div><h1>Galerie des cartes historiques</h1><p>Utilise tes identifiants prof Geoquizz pour ouvrir les envois ou projeter la galerie.</p>
  <label for="user">Identifiant</label><input id="user" autocomplete="username" required><label for="pwd">Mot de passe</label><input type="password" id="pwd" autocomplete="current-password" required>
  <p class="error" role="alert">${esc(message)}</p><button class="primary wide">Accéder à la galerie</button>
  <a href="/atelier/prof#demo" class="btn wide">Voir la démo avec 8 équipes</a></form>`;
@@ -137,11 +137,11 @@ function gallery(){
  view='home';document.body.classList.remove('view');
  $('#mode').innerHTML=demo?'<span class="demo">Démo · Réponses simulées</span><a href="/atelier/prof">Espace prof</a>':`<span id="status">${status(info.open)}</span>${btn('logout','Quitter')}`;
  let lines=mode==='timeline',list=lines?visible().map(r=>r.team):teamOptions;
- app.innerHTML=`<div class="bar"><h1>${lines?'La chronologie des cartes':'Les cartes de la classe'}</h1>
+ app.innerHTML=`<div class="bar"><h1>${lines?'La chronologie des cartes':'Galerie des cartes historiques'}</h1>
  <div class="row"><b>${visible().length} / 8 équipes</b>${demo?'':btn(info.open?'close':'open',info.open?'Fermer les envois':'Ouvrir les envois','primary')}${demo?'':btn('join',join?'Masquer le code QR':'Code QR')}</div></div>
  <div class="bar"><nav class="tools">${btn('grid','Galerie',!lines?'active':'')}${btn('timeline','Frise chronologique',lines?'active':'')}${btn('compare',choosing?'Annuler la comparaison':'Comparer deux cartes',choosing?'active':'',visible().length<2&&!choosing?'disabled':'')}</nav><div class="tools">${btn('full',document.fullscreenElement?'Quitter le plein écran':'Plein écran')}${!demo?btn('manage','Gérer les équipes'):''}</div></div>
  ${join&&!demo?`<div id="join"><span id="code"></span><div><h2>Rejoindre l’atelier</h2><p>Un appareil par équipe. Le lien est aussi sur la diapo 50.</p>${btn('copy','Copier le lien étudiant')}</div></div>`:''}
- ${choosing?`<p class="lead" id="choose">${sel.length?'Choisissez la deuxième carte.':'Choisissez deux cartes à afficher côte à côte.'}</p>`:''}
+ ${choosing?`<p class="lead" id="choose">${sel.length?'Choisis la deuxième carte.':'Choisis deux cartes à afficher côte à côte.'}</p>`:''}
  ${lines&&!list.length?'<p>Les cartes apparaîtront ici de la plus ancienne à la plus récente.</p>':''}
  <div class="${lines?'timeline':'grid'}">${list.map(n=>{const r=row(n);
  if(!r||r.hidden)return `<div class="empty">Équipe ${n}<span>${r?'Carte masquée':'En attente'}</span></div>`;
@@ -158,7 +158,7 @@ function stage(){
  app.innerHTML=`<div class="stage"><div class="bar"><div class="tools">${btn('back','← '+(mode==='timeline'?'Frise':'Galerie'))}<b>${dual?'Comparaison':`Équipe ${t.team}`}</b>${demo?'<b class="demo">Démo</b>':''}</div>
  <div class="tools">${!dual&&count>1?btn('other','Comparer'):''}${btn('full',document.fullscreenElement?'Quitter le plein écran':'Plein écran')}</div></div>
  <div class="panes ${dual?'dual':''}">${rows.map(r=>`<div class="pane"><h2>${esc(r.title)} · ${r.year}</h2><small>${dual?'Équipe '+r.team+' · ':''}${esc(r.author)} · ${link(source(r.id),'David Rumsey ↗')}</small>
- <div class="viewport" tabindex="0" aria-label="Carte de l’équipe ${r.team}. Utilisez les boutons pour zoomer."><img alt="${esc(r.title)}" draggable="false" src="${urlImg(r.id,640)}" data-large="${urlImg(r.id,2400)}">
+ <div class="viewport" tabindex="0" aria-label="Carte de l’équipe ${r.team}. Utilise les boutons pour zoomer."><img alt="${esc(r.title)}" draggable="false" src="${urlImg(r.id,640)}" data-large="${urlImg(r.id,2400)}">
  <div class="zoom">${btn('minus','−','','aria-label="Réduire"')}${btn('plus','+','','aria-label="Agrandir"')}${btn('reset','Recentrer')}</div></div></div>`).join('')}</div>
  ${dual?`<div class="foot"><b>Que révèle une carte que l’autre laisse de côté ?</b>${btn('swap','Permuter')}</div>`:
  `<div id="answer" hidden class="answer"></div><div class="foot"><div class="row">${btn('prev','← Précédente','',count<2?'disabled':'')}${btn('next','Suivante →','',count<2?'disabled':'')}</div><div class="row">${btn('hideAnswers','Masquer','','hidden')}${btn('reveal','Révéler la réponse 1 / 5','primary')}</div></div>`}</div>`;
@@ -196,7 +196,7 @@ async function command(op){
  if(op==='manage'){$('#manage').hidden=!$('#manage').hidden;if(!$('#manage').hidden)$('#manage').scrollIntoView();return}
  if(op==='join'){join=!join;gallery();return}
  if(op==='copy'){await navigator.clipboard.writeText(links());toast('Lien étudiant copié.');return}
- if(op==='full'){if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else toast('Utilisez le plein écran du navigateur.');return}
+ if(op==='full'){if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else toast('Utilise le plein écran du navigateur.');return}
  if(op==='grid'||op==='timeline'){mode=op;back();return}
  if(op==='compare'||op==='other'){choosing=op==='other'||!choosing;if(op==='compare')sel=[];gallery();return}
  if(op==='back'){back();return}

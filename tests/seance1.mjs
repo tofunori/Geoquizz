@@ -77,7 +77,21 @@ async function password() {
   console.log("Mot de passe : 10 essais au total pour les deux activités, appareil reconnu OK");
 }
 
-const parts = { classMap, gallery, password };
+async function files() {
+  const get = async path => { const r = await fetch(base + path); assert.equal(r.status, 200, path); return r; };
+  const linked = new Set(["/classe/polices-licence"]);
+  for (const page of ["/classe", "/atelier"]) for (const [, path] of (await (await get(page)).text()).matchAll(/(?:href|src)="(\/[^"]+)"/g)) linked.add(path);
+  for (const sheet of ["/classe/app.css", "/atelier/theme.css"]) {
+    assert.ok(linked.has(sheet), sheet);
+    for (const [, path] of (await (await get(sheet)).text()).matchAll(/url\(["']?(\/[^"')]+)/g)) linked.add(path);
+  }
+  const fonts = [...linked].filter(path => path.endsWith(".woff2"));
+  assert.equal(fonts.length, 3);
+  for (const path of linked) { const r = await get(path); if (fonts.includes(path)) assert.equal(Buffer.from(await r.arrayBuffer()).toString("latin1", 0, 4), "wOF2", path); }
+  console.log(`Pages : ${linked.size} fichiers liés présents, dont 3 polices OK`);
+}
+
+const parts = { files, classMap, gallery, password };
 const results = await Promise.allSettled(Object.values(parts).map(f => f()));
 results.forEach((r, i) => { if (r.status === "rejected") { console.error(Object.keys(parts)[i], r.reason.message); process.exitCode = 1; } });
 process.exit();
