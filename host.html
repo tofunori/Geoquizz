@@ -57,7 +57,7 @@ function gate(msg){
      <p>Portail du prof : jeu en direct, quiz notés et corrigé.</p>${credForm()}<p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
     $("#f").onsubmit=async e=>{e.preventDefault();const pin=credRead();
       const r=await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin})}).catch(()=>null);
-      if(!r||!r.ok)return gate("Nom d'utilisateur ou mot de passe refusé.");
+      if(!r||!r.ok)return gate(await credNo(r));
       try{sessionStorage.setItem("quizPin",pin)}catch(e){}AUTH=true;EQ=await r.json();gate();};
     return;}
   paint(false);
@@ -85,7 +85,7 @@ async function create(id,btn){
   try{await prepare(QZ.find(z=>z.id===id),pin,(i,n)=>{$(".err").textContent=`Préparation des cartes, ${i+1} sur ${n}. Ça se fait une seule fois.`})}
   catch(e){if(e.message==="pin")AUTH=false;return gate(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion, puis réessaie.")}
   const r=await fetch("/api/new",{method:"POST",body:JSON.stringify({pin,quiz:id})});
-  if(!r.ok){if(r.status===403)AUTH=false;return gate(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de créer la partie. Réessaie.")}
+  if(!r.ok){if(r.status===403)AUTH=false;return gate([403,429].includes(r.status)?await credNo(r):"Impossible de créer la partie. Réessaie.")}
   sess=await r.json();try{localStorage.setItem("quizHost",JSON.stringify(sess))}catch(e){}
   start();
 }

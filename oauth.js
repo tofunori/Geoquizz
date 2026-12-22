@@ -5,7 +5,7 @@ const scope = ["quiz"];
 const escape = value => String(value).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const refused = () => new Response("Autorisation refusée. Relance la connexion depuis ChatGPT.", {status:403});
 
-async function consent(req, env, pinOk, callback) {
+async function consent(req, env, refuse, callback) {
   const oauth = env.OAUTH_PROVIDER;
   try {
     if (req.method === "GET") {
@@ -36,7 +36,9 @@ async function consent(req, env, pinOk, callback) {
       const {headers} = await oauth.denyConsent(req,handle);
       return new Response(null,{status:303,headers});
     }
-    if (fields.get("choice") !== "allow" || !pinOk(env, fields.get("user") + ":" + fields.get("pin"))) return refused();
+    if (fields.get("choice") !== "allow") return refused();
+    const no = await refuse(req, env, fields.get("user") + ":" + fields.get("pin"));
+    if (no) return no.status === 429 ? new Response("Trop d'essais. Attends cinq minutes, puis relance la connexion depuis ChatGPT.", {status:429,headers:{"Retry-After":no.headers.get("retry-after")}}) : refused();
     const {request,headers} = await oauth.approveConsent(req,handle,{scope});
     if (request.redirectUri !== callback) return refused();
     const {redirectTo} = await oauth.completeAuthorization({request,userId:"prof",scope,metadata:{},props:{role:"prof",assessments:fields.get("assessments")==="yes"}});
@@ -53,7 +55,7 @@ export function plugin(req, env, ctx, config) {
     return new Response("Connecteur non configuré", {status:503});
   const provider = new OAuthProvider({
     apiRoute:"/mcp", apiHandler:{fetch:(r,e,ctx)=>serveMcp(r,e,{...config,canAssess:ctx.props?.role==="prof" && ctx.props?.assessments===true})},
-    defaultHandler:{fetch:(r,e)=>new URL(r.url).pathname === "/authorize" ? consent(r,e,config.pinOk,callback) : new Response(null,{status:404})},
+    defaultHandler:{fetch:(r,e)=>new URL(r.url).pathname === "/authorize" ? consent(r,e,config.refuse,callback) : new Response(null,{status:404})},
     authorizeEndpoint:"/authorize",tokenEndpoint:"/token",clientRegistrationEndpoint:"/register",
     clientRegistrationCallback:({clientMetadata:m})=>{
       if (!Array.isArray(m.redirect_uris) || m.redirect_uris.length !== 1 || m.redirect_uris[0] !== callback)

@@ -39,11 +39,11 @@ function go(){
   if(conn)conn.stop();
   let opened=false;
   conn=connect(()=>({code:sess.code,role:"player"}),m=>{
-    if(m.t==="you"){pid=m.pid;sess.pid=pid;try{localStorage.setItem("quizPlay",JSON.stringify(sess))}catch(e){}awake()}
+    if(m.t==="you"){pid=m.pid;sess.pid=pid;sess.tok=m.tok;try{localStorage.setItem("quizPlay",JSON.stringify(sess))}catch(e){}awake()}
     else if(m.t==="error"){conn.stop();sess=null;join(esc(m.msg))}
     else if(m.t==="kicked"){conn.stop();sess=null;try{localStorage.removeItem("quizPlay")}catch(e){}join("Ton équipe a été retirée de la partie.")}
     else if(m.t==="state"){off=m.now-Date.now();ST=m;mapReady.then(()=>need(m.q)).then(render)}
-  },on=>{online=on;if(on){opened=true;conn.send({t:"join",name:sess.name,pid:sess.pid})}const o=$("#off");if(o)o.hidden=on});
+  },on=>{online=on;if(on){opened=true;conn.send({t:"join",name:sess.name,pid:sess.pid,tok:sess.tok})}const o=$("#off");if(o)o.hidden=on});
   setTimeout(()=>{if(!opened){conn.stop();sess=null;try{localStorage.removeItem("quizPlay")}catch(e){}join("Partie introuvable. Vérifie le code.")}},4500);
 }
 function head(){const m=me();return m?`<div class="me"><span class="who"><i style="background:${COLORS[m.color]}"></i><span>${esc(m.name)}</span></span><span class="off" id="off" ${online?"hidden":""}>Reconnexion</span><span class="rt"><span class="pts num">${fr(m.score)} pts</span><button class="quit" id="quit">Quitter</button></span></div>`:""}

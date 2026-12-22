@@ -59,7 +59,7 @@ function gate(msg){
 }
 async function load(){
   const r=await fetch("/api/corrige",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin})}).catch(()=>null);
-  if(!r||!r.ok)return gate(r&&r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Le serveur ne répond pas.");
+  if(!r||!r.ok)return gate(await credNo(r));
   try{sessionStorage.setItem("quizPin",pin)}catch(e){}
   DATA=await r.json();await MAP;TAB=TAB||(location.hash.slice(1))||DATA[0].id;if(!DATA.some(z=>z.id===TAB))TAB=DATA[0].id;render();
 }

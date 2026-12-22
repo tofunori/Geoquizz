@@ -44,6 +44,10 @@ npm run deploy
 
 Si Wrangler propose de créer le Worker, vérifie son nom avant de confirmer. Lors d’une mise à jour du même Worker, conserve les secrets existants. Utilise l’adresse affichée par Wrangler pour tester une partie sur téléphone avant le cours.
 
+Après 10 mots de passe refusés en 5 minutes, l’entrée du prof se ferme pour cette connexion jusqu’à la fin des 5 minutes, même avec le bon mot de passe. Un navigateur où le prof est déjà entré garde un témoin et a son propre compteur : les essais d’une autre personne sur le même réseau ne le bloquent pas. Entre donc une première fois avant le cours sur l’ordinateur que tu utiliseras en classe.
+
+Évite de déployer pendant une partie en direct : les connexions sont coupées le temps de la mise à jour.
+
 | Chemin | Usage |
 |---|---|
 | `/` | Rejoindre une partie en équipe |
@@ -87,11 +91,12 @@ Un Worker Cloudflare sert les pages. Un Durable Object garde l’état de chaque
 | `evalprof.html`, `eval.html` et `corrige.html` | Évaluation et corrigé |
 | `common.txt` | Cartes et graphiques servis par `/common.js` |
 | `build.txt` | Préparation des fonds de carte via `/build.js` |
+| `acces.js` | Limite des essais du mot de passe du prof |
 | `style.txt` | Styles de l’application servis par `/style.css` |
 
 Au premier lancement d’un quiz topographique ou satellitaire, le navigateur du prof prépare les cartes et les envoie au Worker sous `/a/<clé>`. Lance ces quiz à l’avance pour réutiliser les cartes en classe. Pour régénérer une carte, change sa clé dans `worker.js`, par exemple de `topo-fuji-1` à `topo-fuji-2`.
 
-Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur local en marche, `npm test` lance les scénarios de partie et d’accueil. `QZ=topo node tests/partie.js` cible le quiz topographique. Vérifie les identifiants fictifs et les sélecteurs de ces scripts avant de les utiliser avec une nouvelle interface.
+Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur local en marche, `npm test` lance les scénarios de partie et d’accueil. `QZ=topo node tests/partie.js` cible le quiz topographique. `npm run test:securite` vérifie l’identité des équipes, la limite des essais et le chrono du serveur. Vérifie les identifiants fictifs et les sélecteurs de ces scripts avant de les utiliser avec une nouvelle interface.
 
 ## Version en ligne et connecteur ChatGPT
 

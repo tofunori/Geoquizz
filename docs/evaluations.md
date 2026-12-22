@@ -35,6 +35,7 @@ Utiliser uniquement une copie isolée avec le fichier d’exemple, des données 
 TEST_CLOCK=1 node tests/notes.mjs
 node tests/portail.cjs
 node tests/classe.cjs
+node tests/securite.mjs
 TEST_UI=1 node tests/connector.mjs
 ```
 

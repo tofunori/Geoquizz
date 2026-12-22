@@ -114,7 +114,7 @@ function login(msg){
    ${credForm()}
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button><a href="/host" style="color:var(--muted);text-align:center;font-weight:600">Retour aux quiz en direct</a></form></div>`;
   $("#f").onsubmit=async e=>{e.preventDefault();PIN=credRead();
-    const r=await post("/api/eval/quizzes",{pin:PIN});if(!r.ok)return login("Nom d'utilisateur ou mot de passe refusé.");
+    const r=await post("/api/eval/quizzes",{pin:PIN});if(!r.ok)return login(await credNo(r));
     QZ=await r.json();try{sessionStorage.setItem("quizPin",PIN)}catch(e){}setup();};
 }
 // Les 10 quiz notés de la session (plan du 2026-11-30) : au début du cours, sur la matière du cours d'avant.
@@ -217,7 +217,7 @@ async function saveEd(){
   }
   const b=$("#save");b.disabled=true;b.textContent="Enregistrement…";
   const r=await post("/api/bank/save",{pin:PIN,quiz:ED.k,revision:ED.revision,seance:ED.seance,minutes:ED.minutes,poids:ED.poids,title:ED.title,questions:ED.qs});
-  if(!r.ok)return drawEd(r.status===409?"Une autre version a été enregistrée. Copie tes changements puis rouvre le questionnaire.":r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'enregistrer. Réessaie.");
+  if(!r.ok)return drawEd(r.status===409?"Une autre version a été enregistrée. Copie tes changements puis rouvre le questionnaire.":[403,429].includes(r.status)?await credNo(r):"Impossible d'enregistrer. Réessaie.");
   ED.revision=(await r.json()).revision;ED.hasSession=!!ED.seance;ED.dirty=false;ED.edited=true;drawEd("");const m=$("#edmsg");m.className="ok";m.textContent="Enregistré. La prochaine fois que tu lances ce quiz, ce sont ces questions qui sortent.";
 }
 async function refreshQZ(){const r=await post("/api/eval/quizzes",{pin:PIN});if(r.ok)QZ=await r.json()}
@@ -239,7 +239,7 @@ async function launch(quiz,btn){
   catch(e){return setup(e.message==="pin"?"Nom d'utilisateur ou mot de passe refusé.":"Impossible de préparer les cartes. Vérifie la connexion.")}
   const r=await post("/api/eval/new",{pin:PIN,quiz,revision:z.revision,mins:m,allow:codes,weight,extra});
   if(r.status===409){await refreshQZ();return setup("Le questionnaire a changé. Vérifie sa nouvelle version avant de lancer.")}
-  if(!r.ok)return setup(r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Impossible d'ouvrir le quiz. Réessaie.");
+  if(!r.ok)return setup([403,429].includes(r.status)?await credNo(r):"Impossible d'ouvrir le quiz. Réessaie.");
   E=await r.json();saved=false;keepE();live();
 }
 function live(){saved=false;PROJ=false;currentReport=reportSession=null;clearInterval(poll);app.innerHTML="";tickState();poll=setInterval(tickState,2000)}
