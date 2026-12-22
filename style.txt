@@ -1,5 +1,5 @@
 :root{--paper:#fff;--wash:#f3f6f8;--ink:#0e2433;--muted:#5b6f7c;--line:#dde5ea;--sea0:#e6f2f8;--sea1:#b9d7e9;--land:#f7f4e8;--landline:#7f9183;
- --accent:#c8105c;--blue:#1f6f9c;--good:#12804a;--goodbg:#e4f5ec;--bad:#c0291f;--badbg:#fbe9e7;--temp:#d2401f;--gold:#d98a00;
+ --accent:#c8105c;--blue:#1f6f9c;--good:#12804a;--goodbg:#e4f5ec;--bad:#c0291f;--badbg:#fbe9e7;--near:#8a5300;--nearbg:#fdf3dc;--temp:#d2401f;--gold:#d98a00;
  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"Inter","Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -110,8 +110,8 @@ button.chip:hover{border-color:var(--bad);text-decoration:line-through}
 .pulse{width:74px;height:74px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .res{border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:8px}
-.res.good{background:var(--goodbg)} .res.bad{background:var(--badbg)}
-.res .disp{font-size:2.6rem} .res.good .disp{color:var(--good)} .res.bad .disp{color:var(--bad)}
+.res.good{background:var(--goodbg)} .res.bad{background:var(--badbg)} .res.near{background:var(--nearbg)}
+.res .disp{font-size:2.6rem} .res.good .disp{color:var(--good)} .res.bad .disp{color:var(--bad)} .res.near .disp{color:var(--near)}
 .rank{font-family:var(--display);font-weight:800;font-size:5rem;line-height:1}
 .numrow{display:flex;gap:10px;align-items:center;font-size:1.3rem;font-weight:600}
 .numrow .inp{font-family:var(--mono);font-size:1.6rem}
@@ -180,9 +180,9 @@ button.chip:hover{border-color:var(--bad);text-decoration:line-through}
 .enlarge{display:block;margin:5px 0 0 auto;color:var(--blue);font-size:.9rem;font-weight:700;min-height:32px;padding:2px 8px}
 .zoom{border:none;border-radius:18px;width:min(96vw,1200px);max-width:none;max-height:96dvh;padding:0;overflow:auto;color:var(--ink)}
 .zoom::backdrop,.report::backdrop{background:rgba(14,36,51,.7)}
-.tools{display:flex;align-items:center;gap:8px;padding:10px;font:600 1rem var(--mono)}
-.tools button{background:var(--wash);min-width:44px;min-height:44px;border-radius:12px;font-size:1.4rem}
-.tools button:last-child{margin-left:auto;padding:0 14px;font:700 1rem var(--body);background:var(--ink);color:white}
+.zoom .tools{display:flex;align-items:center;gap:8px;padding:10px;font:600 1rem var(--mono)}
+.zoom .tools button{background:var(--wash);min-width:44px;min-height:44px;border-radius:12px;font-size:1.4rem}
+.zoom .tools button:last-child{margin-left:auto;padding:0 14px;font:700 1rem var(--body);background:var(--ink);color:white}
 .zoom .viewport{overflow:auto;max-height:calc(94dvh - 140px);overscroll-behavior:contain}
 .zoom .fig{border:none;box-shadow:none;border-radius:0}
 .zoom p{font-size:.92rem;padding:10px 16px;color:var(--muted)}
@@ -222,6 +222,10 @@ button.chip:hover{border-color:var(--bad);text-decoration:line-through}
 .scan .qr{width:min(17vw,24vh);padding:12px}
 .scan .fox{--fox-size:min(9vw,16vh)}
 .host .foot{flex:none}
+/* L'en-tête projeté doit se lire du fond de la classe. */
+.host>.top{font-size:clamp(15px,1.5vw,32px)}
+.host>.top .tag{font-size:clamp(12px,1.6vw - 4px,30px)}
+.host .foot>.top{font-size:1em}
 .host .sol{font-size:clamp(16px,1.4vw,26px)}
 .host .mid{container-type:size;grid-template-rows:minmax(0,1fr)}
 .host .mid .fig{width:min(100%,174cqh)}

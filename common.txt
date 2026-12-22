@@ -2,6 +2,8 @@ try{localStorage.removeItem("quizPin")}catch{}
 const COLORS=["#c8105c","#1f6f9c","#1f8a5b","#d98a00","#6a3fb5","#d2491f","#0f8f95","#e0559b","#243b6b","#6f9a1b","#8a5a2b","#55636e"];
 const MOIS=["J","F","M","A","M","J","J","A","S","O","N","D"];
 const fr=(n,d=0)=>Number(n).toLocaleString("fr-CA",{minimumFractionDigits:d,maximumFractionDigits:d});
+// Accord : pl(1,"question") donne « 1 question », pl(3,"question") « 3 questions ».
+const pl=(n,mot)=>fr(n)+" "+mot+(n>1?"s":"");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=s=>document.querySelector(s);
 let GEO=null,CUR=null;
@@ -118,6 +120,9 @@ async function need(q){
   const t=q&&q.topo;if(!t||ASSET[t.key])return;
   try{const r=await fetch("/a/"+t.key);if(r.ok)ASSET[t.key]=new Uint16Array(await r.arrayBuffer())}catch(e){}
 }
+// Texte affiché : garde ensemble les milliers, les échelles, les unités et la ponctuation haute (« 1 : 50 000 »).
+// Pour l'affichage seulement : les champs modifiables gardent leur texte d'origine avec esc().
+const txt=s=>esc(s).replace(/(\d) (?=\d{3}(?!\d))/g,"$1\u00a0").replace(/ (?=[?!:;%»])/g,"\u00a0").replace(/(\d\u00a0:) (?=\d)/g,"$1\u00a0").replace(/« /g,"«\u00a0").replace(/(\d) (?=(?:km|cm|mm|m)(?![\wÀ-ÿ]))/g,"$1\u00a0");
 const dkm=d=>d<1?fr(Math.round(d*100)*10)+" m":d<20?fr(d,1)+" km":fr(Math.round(d/10)*10)+" km";
 function topoBounds(t){
   const GW=192,rad=Math.PI/180,m0=156543.03*Math.cos(t.lat*rad),z=Math.max(1,Math.min(14,Math.round(Math.log2(m0/(t.wkm*1000/GW/4))))),n=256*2**z;
@@ -272,6 +277,11 @@ function credForm(){let c="";try{c=sessionStorage.getItem("quizPin")||""}catch(e
   return `<input class="inp" id="user" placeholder="Nom d'utilisateur" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u)}"><input class="inp" id="pin" type="password" placeholder="Mot de passe" autocomplete="current-password" value="${esc(p)}">`}
 function credRead(){return document.getElementById("user").value.trim()+":"+document.getElementById("pin").value.trim()}
 function credGet(){try{return sessionStorage.getItem("quizPin")||""}catch(e){return ""}}
+// Message à montrer quand le serveur refuse l'entrée du prof.
+async function credNo(r){
+  if(r&&r.status===429){const m=Math.ceil(((await r.json().catch(()=>({}))).wait||300)/60);return `Trop d'essais. Réessaie dans ${m} minute${m>1?"s":""}.`}
+  return r&&r.status===403?"Nom d'utilisateur ou mot de passe refusé.":"Le serveur ne répond pas. Réessaie.";
+}
 async function credOk(){const c=credGet();if(c.indexOf(":")<1)return false;try{return (await fetch("/api/eval/quizzes",{method:"POST",body:JSON.stringify({pin:c})})).ok}catch(e){return false}}
 function credOut(){try{sessionStorage.removeItem("quizPin");sessionStorage.removeItem("quizEvalHost");sessionStorage.removeItem("evalAllow")}catch(e){}location.reload()}
 

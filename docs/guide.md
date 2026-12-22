@@ -19,11 +19,13 @@ Le fichier privé `evalq.js` contient les évaluations du cours. Le modèle suff
 
 ### Tester en local
 
-Dans le fichier local `.dev.vars` à la racine, définis les deux variables suivantes avec des valeurs réservées aux essais.
+Dans le fichier local `.dev.vars` à la racine, définis les variables suivantes avec des valeurs réservées aux essais.
 
 ```dotenv
 HOST_USER="prof-local"
 HOST_PIN="remplacer-par-un-mot-de-passe-local"
+INVITE_CLASSE="00000000000000000000000000000001"
+INVITE_ATELIER="00000000000000000000000000000002"
 ```
 
 Lance `npm run dev`, puis ouvre [l’espace prof](http://localhost:8787/host) et [la page des équipes](http://localhost:8787/) dans deux fenêtres. Choisis un quiz, rejoins la salle avec son code, envoie une réponse et vérifie le résultat sur les deux écrans.
@@ -39,10 +41,18 @@ npx wrangler login
 npx wrangler whoami
 npx wrangler secret put HOST_USER
 npx wrangler secret put HOST_PIN
+npx wrangler secret put INVITE_CLASSE
+npx wrangler secret put INVITE_ATELIER
 npm run deploy
 ```
 
+`INVITE_CLASSE` et `INVITE_ATELIER` sont les codes placés dans le lien et le code QR des deux activités de la séance 1. Crée chaque code avec `openssl rand -hex 16`, qui donne les 32 caractères attendus. Changer un code rend l’ancien lien inutilisable : garde la même valeur lors d’une mise à jour si le lien est déjà distribué.
+
 Si Wrangler propose de créer le Worker, vérifie son nom avant de confirmer. Lors d’une mise à jour du même Worker, conserve les secrets existants. Utilise l’adresse affichée par Wrangler pour tester une partie sur téléphone avant le cours.
+
+Après 10 mots de passe refusés en 5 minutes, l’entrée du prof se ferme pour cette connexion jusqu’à la fin des 5 minutes, même avec le bon mot de passe. Un navigateur où le prof est déjà entré garde un témoin et a son propre compteur : les essais d’une autre personne sur le même réseau ne le bloquent pas. Entre donc une première fois avant le cours sur l’ordinateur que tu utiliseras en classe.
+
+Évite de déployer pendant une partie en direct : les connexions sont coupées le temps de la mise à jour.
 
 | Chemin | Usage |
 |---|---|
@@ -51,6 +61,10 @@ Si Wrangler propose de créer le Worker, vérifie son nom avant de confirmer. Lo
 | `/corrige` | Consulter le corrigé avec les accès prof |
 | `/evaluation` | Préparer et gérer une évaluation |
 | `/e` | Participer à une évaluation individuelle |
+| `/classe/prof` | Séance 1 : présenter et modérer le portrait géographique de la classe |
+| `/classe#<code>` | Séance 1 : l’étudiant place son lieu d’origine et sa destination de rêve |
+| `/atelier/prof` | Séance 1 : galerie des cartes historiques choisies par les équipes |
+| `/atelier#<code>` | Séance 1 : l’équipe envoie une carte de la collection David Rumsey |
 
 ## Ajouter un quiz ou une question
 
@@ -87,11 +101,21 @@ Un Worker Cloudflare sert les pages. Un Durable Object garde l’état de chaque
 | `evalprof.html`, `eval.html` et `corrige.html` | Évaluation et corrigé |
 | `common.txt` | Cartes et graphiques servis par `/common.js` |
 | `build.txt` | Préparation des fonds de carte via `/build.js` |
+| `acces.js` | Limite des essais du mot de passe du prof |
 | `style.txt` | Styles de l’application servis par `/style.css` |
+| `classe/` | Portrait géographique de la classe : `module.js` (serveur), `ui.txt` (écrans), fonds de carte et polices |
+| `atelier/` | Galerie des cartes historiques : `module.js` (serveur) et `ui.txt` (écrans) |
 
 Au premier lancement d’un quiz topographique ou satellitaire, le navigateur du prof prépare les cartes et les envoie au Worker sous `/a/<clé>`. Lance ces quiz à l’avance pour réutiliser les cartes en classe. Pour régénérer une carte, change sa clé dans `worker.js`, par exemple de `topo-fuji-1` à `topo-fuji-2`.
 
-Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur local en marche, `npm test` lance les scénarios de partie et d’accueil. `QZ=topo node tests/partie.js` cible le quiz topographique. Vérifie les identifiants fictifs et les sélecteurs de ces scripts avant de les utiliser avec une nouvelle interface.
+Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur local en marche, `npm test` lance les scénarios de partie et d’accueil. `QZ=topo node tests/partie.js` cible le quiz topographique. `npm run test:seance1` vérifie les deux activités de la séance 1. `npm run test:securite` vérifie l’identité des équipes, la limite des essais et le chrono du serveur. Vérifie les identifiants fictifs et les sélecteurs de ces scripts avant de les utiliser avec une nouvelle interface.
+
+## Activités de la séance 1
+
+- **Portrait de la classe.** Chaque étudiant donne un prénom ou un pseudonyme, deux lieux et une phrase. Le serveur arrondit les coordonnées au dixième de degré. Les autres étudiants reçoivent seulement des totaux par région ou par pays. Pour les étapes 3 et 4, la carte du monde change de méridien central afin de couper le moins de trajets possible. Le serveur efface toutes les réponses le 1er mai 2027 à minuit. Cette date et le nom du groupe sont écrits dans `classe/module.js` : change-les pour une autre session.
+- **Cartes historiques.** Huit équipes au plus envoient une carte publiée avant 1950 et cinq réponses. Le serveur efface la galerie 48 heures après la première ouverture des envois.
+
+Les pages `/classe/prof#demo` et `/atelier/prof#demo` montrent des réponses fictives, sans connexion.
 
 ## Version en ligne et connecteur ChatGPT
 

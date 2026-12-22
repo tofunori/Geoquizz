@@ -82,7 +82,7 @@ Dans une copie de test, avec Node 24 et npm, sans remplacer un fichier privé ex
 ```sh
 npm ci
 test -f evalq.js || cp evalq.example.js evalq.js
-test -f .dev.vars || printf 'HOST_USER=prof\nHOST_PIN=test\nMCP_ORIGIN=http://127.0.0.1:8787\n' > .dev.vars
+test -f .dev.vars || printf 'HOST_USER=prof\nHOST_PIN=test\nINVITE_CLASSE=00000000000000000000000000000001\nINVITE_ATELIER=00000000000000000000000000000002\nMCP_ORIGIN=http://127.0.0.1:8787\n' > .dev.vars
 npx wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to "$(mktemp -d)"
 ```
 
@@ -98,7 +98,7 @@ Le test d'interface accepte CHROMIUM_PATH. Il récupère la ressource MCP et sim
 
 ## Déploiement et connexion
 
-1. Partir du répertoire de déploiement qui contient le vrai evalq.js ignoré par Git. Sauvegarder ce fichier en privé et relever la version active du Worker. Ne jamais déployer avec le fichier exemple à la place des évaluations. Vérifier les secrets HOST_USER et HOST_PIN et les liaisons existantes. Ne mettre aucun secret dans Git ou le chat.
+1. Partir du répertoire de déploiement qui contient le vrai evalq.js ignoré par Git. Sauvegarder ce fichier en privé et relever la version active du Worker. Ne jamais déployer avec le fichier exemple à la place des évaluations. Vérifier les secrets HOST_USER, HOST_PIN, INVITE_CLASSE et INVITE_ATELIER et les liaisons existantes. Ne mettre aucun secret dans Git ou le chat.
 2. Installer les dépendances avec npm ci. Vérifier la cible quiz-carto avec npx wrangler deploy --dry-run. La liaison OAUTH_KV doit disposer de son propre espace KV persistant. Wrangler peut le provisionner au déploiement. Si nécessaire, créer un espace dans Cloudflare et ajouter son id à la section kv_namespaces. Réutiliser le même espace ensuite. La liaison ROOM et la migration v1 restent en place.
 3. Pour un autre domaine, configurer MCP_ORIGIN avec l'origine HTTPS exacte sans barre finale. La valeur par défaut est https://quiz-carto.tofunori.workers.dev. Déployer avec npm run deploy depuis la copie privée après vérification. Contrôler que le catalogue et les évaluations habituelles sont présents et que /mcp refuse un POST sans jeton (401).
 4. Dans ChatGPT Web, si le compte permet les serveurs MCP personnalisés, ajouter Geoquizz avec https://quiz-carto.tofunori.workers.dev/mcp. Choisir OAuth et l'enregistrement dynamique du client (DCR). La redirection autorisée par défaut est https://chatgpt.com/connector_platform_oauth_redirect. Si ChatGPT indique une URL différente, configurer MCP_CALLBACK avec cette URL exacte au format https://chatgpt.com/connector/oauth/IDENTIFIANT. Relancer l'enregistrement. Saisir les identifiants du prof seulement sur le domaine Geoquizz et examiner le consentement.

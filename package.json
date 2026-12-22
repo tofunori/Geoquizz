@@ -7,7 +7,9 @@
     "dev": "wrangler dev --port 8787",
     "deploy": "wrangler deploy",
     "test": "node tests/partie.js && node tests/accueil.js",
-    "test:connector": "node tests/connector.mjs"
+    "test:connector": "node tests/connector.mjs",
+    "test:securite": "node tests/securite.mjs",
+    "test:seance1": "node tests/seance1.mjs"
   },
   "devDependencies": {
     "d3": "7.9.0",
