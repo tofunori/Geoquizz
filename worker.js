@@ -1,3 +1,5 @@
+import { atelierPage, atelierStore } from "./atelier/module.js";
+import { classPage, classStore } from "./classe/module.js";
 import { handleBank, privateTools, details } from "./banque.js";
 import { DurableObject } from "cloudflare:workers";
 import { live, handleLive } from "./live.js";
@@ -236,6 +238,18 @@ const nm = (x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 40);
 const pinOk = (env, pin) => { if (!env.HOST_PIN || !env.HOST_USER) return false; const s = String(pin || ""), i = s.indexOf(":"); return i > 0 && s.slice(0, i).trim().toLowerCase() === env.HOST_USER.trim().toLowerCase() && s.slice(i + 1).trim() === env.HOST_PIN.trim(); };
 // À appeler partout où le mot de passe du prof est demandé : null s'il peut entrer, sinon la réponse de refus.
 const refuse = (req, env, pin, remember) => refusal(req, env, pin, pinOk(env, pin), remember);
+// Activités de la séance 1 (/atelier et /classe) : même limite d'essais que les autres entrées du prof.
+// Le code d'invitation des étudiants est un secret du Worker, jamais du texte dans ce dépôt public.
+async function seance1(activity, req, env, invite) {
+  let cookie;
+  const res = await activity(req, env, async (pin) => {
+    const no = await refuse(req, env, pin, (c) => { cookie = c; }); if (!no) return null;
+    const min = Math.ceil((await no.json()).wait / 60);
+    return { status: no.status, error: min ? `Trop d’essais. Prochain essai possible dans ${min} minute${min > 1 ? "s" : ""}.` : "" };
+  }, invite);
+  if (!cookie) return res;
+  const out = new Response(res.body, res); out.headers.append("set-cookie", cookie); return out;
+}
 // Banque modifiable des quiz notés : le prof modifie les questions dans le portail. Version gardée dans le Durable Object « QBANK »,
 // jamais dans le dépôt public. Sans version modifiée, on prend evalq.js.
 const bank = (env) => env.ROOM.get(env.ROOM.idFromName("QBANK"));
@@ -265,6 +279,8 @@ export default {
       return plugin(req, env, ctx, { assessments:privateTools(bank(env),()=>evalAll(env)), refuse, builtins: QUIZZES, climate: CLIMAT, assetsOf });
     if (u.pathname === "/") return page(PLAY, "text/html");
     if (u.pathname === "/host") return page(HOST, "text/html");
+    if (u.pathname === "/atelier" || u.pathname.startsWith("/atelier/")) return seance1(atelierPage, req, env, env.INVITE_ATELIER);
+    if (u.pathname === "/classe" || u.pathname.startsWith("/classe/")) return seance1(classPage, req, env, env.INVITE_CLASSE);
     if (u.pathname === "/corrige") return page(CORRIGE, "text/html");
     if (u.pathname === "/common.js") return page(COMMON, "text/javascript");
     if (u.pathname === "/renard.webp") return new Response(Uint8Array.from(atob(FOX.trim()), c=>c.charCodeAt(0)),{headers:{"Content-Type":"image/webp","Cache-Control":"public, max-age=86400"}});
@@ -395,6 +411,8 @@ export class Room extends DurableObject {
   }
   async fetch(req) {
     const u = new URL(req.url);
+    if (u.hostname === "atelier" && u.pathname === "/op") return atelierStore(this.ctx.storage, await req.json());
+    if (u.hostname === "classe" && u.pathname === "/op") return classStore(this.ctx.storage, await req.json());
     if (u.pathname === "/asset") {
       const k = "a:" + u.searchParams.get("key");
       if (req.method === "PUT") { await this.ctx.storage.put(k, { t: req.headers.get("content-type"), b: await req.arrayBuffer() }); return json({ ok: true }); }
