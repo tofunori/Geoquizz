@@ -84,8 +84,8 @@ const DISTANCES = [{
 | Type | Données propres à la question |
 |---|---|
 | `qcm` | `choices` et `ans`, indice de la bonne réponse à partir de zéro |
-| `clic` | `lat`, `lon`, seuils `tol` et `max` en kilomètres et carte `proj`, `topo` ou `sat` |
-| `num` | `ans` et `unit`, avec une tolérance de 2 % de la valeur attendue |
+| `clic` | `lat`, `lon`, seuils `tol` et `max` en kilomètres et carte `proj`, `topo` ou `sat`. Si la réponse est une zone, `zone` (voir `zones.js`) : la distance se mesure alors à la zone |
+| `num` | `ans` et `unit`, avec une tolérance de 2 % de la valeur attendue, ou `tol` pour fixer l’écart accepté |
 | `climat` | `ville`, une clé de l’objet `CLIMAT` |
 
 La précision rapporte jusqu’à 1 000 points et la rapidité jusqu’à 500 points supplémentaires. Le champ `why` explique le raisonnement après la réponse.
@@ -108,7 +108,7 @@ Un Worker Cloudflare sert les pages. Un Durable Object garde l’état de chaque
 
 Au premier lancement d’un quiz topographique ou satellitaire, le navigateur du prof prépare les cartes et les envoie au Worker sous `/a/<clé>`. Lance ces quiz à l’avance pour réutiliser les cartes en classe. Pour régénérer une carte, change sa clé dans `worker.js`, par exemple de `topo-fuji-1` à `topo-fuji-2`.
 
-Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur local en marche, `npm test` lance les scénarios de partie et d’accueil. `QZ=topo node tests/partie.js` cible le quiz topographique. `npm run test:seance1` vérifie les deux activités de la séance 1. `npm run test:securite` vérifie l’identité des équipes, la limite des essais et le chrono du serveur. Vérifie les identifiants fictifs et les sélecteurs de ces scripts avant de les utiliser avec une nouvelle interface.
+Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur local en marche, `npm test` lance les scénarios de partie et d’accueil. `QZ=topo node tests/partie.js` cible le quiz topographique. `npm run test:seance1` vérifie les deux activités de la séance 1. `npm run test:securite` vérifie l’identité des équipes, la limite des essais et le chrono du serveur. `npm run test:zones` vérifie les points des questions dont la réponse est une zone. Vérifie les identifiants fictifs et les sélecteurs de ces scripts avant de les utiliser avec une nouvelle interface.
 
 ## Activités de la séance 1
 

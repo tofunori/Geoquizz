@@ -27,7 +27,7 @@ function draw(){
   el("question").textContent=q.q;
   el("choices").replaceChildren(...(q.choices||[]).map(c=>{const li=document.createElement("li");li.textContent=c;return li}));
   el("details").open=false;
-  el("answer").textContent=q.type==="qcm"?q.choices[q.ans]:q.type==="clic"?q.lat+"°, "+q.lon+"° (± "+q.tol+" km)":q.ville??(q.ans+" "+(q.unit||""));
+  el("answer").textContent=q.type==="qcm"?q.choices[q.ans]:q.type==="clic"?q.lat+"°, "+q.lon+"° ("+(q.zone?"centre de la zone acceptée, ":"")+"± "+q.tol+" km)":q.ville??(q.ans+" "+(q.unit||""));
   el("why").textContent=q.why;
   el("editor").hidden=true;
   el("edit").hidden=!quiz.revision||quiz.source.questions[index].type==="reference";

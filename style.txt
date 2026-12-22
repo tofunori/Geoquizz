@@ -32,6 +32,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-o
 .team{stroke:#fff;stroke-width:3;opacity:.95}
 .target{fill:none;stroke:var(--good);stroke-width:5} .target.halo{stroke-width:2;opacity:.5;stroke-dasharray:6 6}
 .targetdot{fill:var(--good)}
+.zone{fill:none;stroke:var(--good);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
+.lake{fill:var(--sea1);stroke:#7fb3d1;stroke-width:1.5;stroke-linejoin:round}
 .link{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:3 7;stroke-linecap:round}
 .map.live{cursor:crosshair;touch-action:pan-x pan-y}
 .clim{background:var(--paper)}

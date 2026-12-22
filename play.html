@@ -107,11 +107,11 @@ function tick(){
 function reveal(){
   const m=me(),q=ST.q,sol=ST.sol,l=m.last,good=l&&l.p>=0.5;
   const titre=msg(!l?"none":l.p===1?"good":l.p>0?"near":"bad");
-  const det=q.type==="clic"?(l?`Ton repère est à ${dkm(l.d)} du lieu.`:""):`Bonne réponse : ${txt(solText(q,sol))}`;
+  const det=q.type==="clic"?(!l?"":sol.zone&&!l.d?"Ton repère est au bon endroit.":`Ton repère est à ${dkm(l.d)} du lieu.`):`Bonne réponse : ${txt(solText(q,sol))}`;
   app.innerHTML=`<div class="play">${head()}<div class="res ${good?"good":l&&l.p>0?"near":"bad"}"><span class="tag">${esc(q.kind)}</span><div class="reaction">${fox(good?"jump":"think")}<div class="disp">${titre}</div></div><div class="disp num" style="font-size:1.6rem">+ ${pl(l?l.pts:0,"point")}</div>${l&&l.bonus?`<p class="bonus">Précision ${fr(l.base)} + rapidité ${fr(l.bonus)}</p>`:""}<p>${det}</p></div>
    ${q.type==="clic"?`<div class="fig">${figure(q)}</div>`:""}<p>${txt(sol.why)}</p></div>`;
   enableZoom();
-  if(q.type==="clic"){if(l){mark(arc(l.v,sol));mark(dot(l.v.lat,l.v.lon,"pick",null,1.25));}mark(target(sol.lat,sol.lon));}
+  if(q.type==="clic"){if(l){if(!sol.zone)mark(arc(l.v,sol));mark(dot(l.v.lat,l.v.lon,"pick",null,1.25));}mark(visee(sol));}
 }
 const qc=(new URLSearchParams(location.search).get("c")||"").toUpperCase();
 if(sess&&qc&&sess.code!==qc){sess=null;try{localStorage.removeItem("quizPlay")}catch(e){}}
