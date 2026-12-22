@@ -28,7 +28,7 @@ function join(msg){
   const c=new URLSearchParams(location.search).get("c")||"";
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118</span><h1>Geoquizz</h1>
    <label for="code">Code de la partie</label><input class="inp codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(c.toUpperCase().slice(0,4))}">
-   <label for="name">Nom de ton équipe</label><input class="inp" id="name" maxlength="18" autocomplete="off" placeholder="Un surnom, pas ton vrai nom">
+   <label for="name">Nom de ton équipe</label><input class="inp" id="name" maxlength="18" autocomplete="off" aria-describedby="nameHint"><p class="hint" id="nameHint">Choisis un surnom, pas ton vrai nom.</p>
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
   $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),name=$("#name").value.trim();
     if(!/^[A-Z]{4}$/.test(code))return join("Le code a quatre lettres.");
@@ -57,7 +57,7 @@ function render(){
   if(ST.phase==="question")return m.answered?wait("Réponse envoyée","Regarde l'écran en avant."):question();
   if(ST.phase==="reveal")return reveal();
   const rk=ST.players.findIndex(p=>p.pid===pid)+1;
-  app.innerHTML=`<div class="play">${head()}<div class="center"><span class="tag">${ST.phase==="final"?"Résultat final":"Classement"}</span>${ST.phase==="final"?fox(rk<=3?"jump":"idle"):""}<div class="rank">${ord(rk)}</div><p>sur ${ST.players.length} équipes, avec ${fr(m.score)} points</p>${ST.phase==="final"?`<button class="btn line" id="lv" style="margin-top:28px">Rejoindre une autre partie</button>`:""}</div></div>`;
+  app.innerHTML=`<div class="play">${head()}<div class="center"><span class="tag">${ST.phase==="final"?"Résultat final":"Classement"}</span>${ST.phase==="final"?fox(rk<=3?"jump":"idle"):""}<div class="rank">${ord(rk)}</div><p>sur ${pl(ST.players.length,"équipe")}, avec ${pl(m.score,"point")}</p>${ST.phase==="final"?`<button class="btn line" id="lv" style="margin-top:28px">Rejoindre une autre partie</button>`:""}</div></div>`;
   if(ST.phase==="final")$("#lv").onclick=leave;
 }
 // Messages après chaque question : une banque commune, plus des messages propres au quiz du jour.
@@ -85,9 +85,9 @@ function wait(t,s){app.innerHTML=`<div class="play">${head()}<div class="center"
 function question(){
   const q=ST.q; pick=null; let body="";
   if(q.type==="clic") body=`<div class="fig">${figure(q)}</div><p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer avant de valider.</p><button class="btn pink" id="ok" disabled>Valider ma position</button>`;
-  else if(q.opts) body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,i)=>`<button class="opt" data-i="${i}"><b>${LET[i]}</b><span>${esc(o)}</span></button>`).join("")}</div>`;
+  else if(q.opts) body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,i)=>`<button class="opt" data-i="${i}"><b>${LET[i]}</b><span>${txt(o)}</span></button>`).join("")}</div>`;
   else body=`<form id="f" style="display:flex;flex-direction:column;gap:14px"><div class="numrow"><label for="rep">${q.prefix?esc(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off"><span>${q.unit?esc(q.unit):""}</span></div><button class="btn pink" type="submit">Valider</button></form>`;
-  app.innerHTML=`<div class="play">${head()}<div class="timer"><i id="tm"></i></div><span class="tag">${esc(q.kind)} · ${ST.qi+1} sur ${ST.n}</span><h2>${esc(q.q)}</h2>${body}</div>`;
+  app.innerHTML=`<div class="play">${head()}<div class="timer"><i id="tm"></i></div><span class="tag">${esc(q.kind)} · ${ST.qi+1} sur ${ST.n}</span><h2>${txt(q.q)}</h2>${body}</div>`;
   if(q.type==="clic"){
     const svg=$("#map");svg.classList.add("live");
     svg.addEventListener("click",e=>{const p=pickAt(svg,e);if(!p)return;pick=p;$("#marks").innerHTML=dot(p.lat,p.lon,"pick",null,1.25);$("#ok").disabled=false});
@@ -107,9 +107,9 @@ function tick(){
 function reveal(){
   const m=me(),q=ST.q,sol=ST.sol,l=m.last,good=l&&l.p>=0.5;
   const titre=msg(!l?"none":l.p===1?"good":l.p>0?"near":"bad");
-  const det=q.type==="clic"?(l?`Ton repère est à ${dkm(l.d)} du lieu.`:""):`Bonne réponse : ${esc(solText(q,sol))}`;
-  app.innerHTML=`<div class="play">${head()}<div class="res ${good?"good":"bad"}"><span class="tag">${esc(q.kind)}</span><div class="reaction">${fox(good?"jump":"think")}<div class="disp">${titre}</div></div><div class="disp num" style="font-size:1.6rem">+ ${fr(l?l.pts:0)} points</div>${l&&l.bonus?`<p class="bonus">Précision ${fr(l.base)} + rapidité ${fr(l.bonus)}</p>`:""}<p>${det}</p></div>
-   ${q.type==="clic"?`<div class="fig">${figure(q)}</div>`:""}<p>${esc(sol.why)}</p></div>`;
+  const det=q.type==="clic"?(l?`Ton repère est à ${dkm(l.d)} du lieu.`:""):`Bonne réponse : ${txt(solText(q,sol))}`;
+  app.innerHTML=`<div class="play">${head()}<div class="res ${good?"good":l&&l.p>0?"near":"bad"}"><span class="tag">${esc(q.kind)}</span><div class="reaction">${fox(good?"jump":"think")}<div class="disp">${titre}</div></div><div class="disp num" style="font-size:1.6rem">+ ${pl(l?l.pts:0,"point")}</div>${l&&l.bonus?`<p class="bonus">Précision ${fr(l.base)} + rapidité ${fr(l.bonus)}</p>`:""}<p>${det}</p></div>
+   ${q.type==="clic"?`<div class="fig">${figure(q)}</div>`:""}<p>${txt(sol.why)}</p></div>`;
   enableZoom();
   if(q.type==="clic"){if(l){mark(arc(l.v,sol));mark(dot(l.v.lat,l.v.lon,"pick",null,1.25));}mark(target(sol.lat,sol.lon));}
 }

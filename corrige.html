@@ -88,8 +88,8 @@ async function render(){
   app.innerHTML=`${navBar("/corrige")}<div class="ck"><header><div><span class="tag">Geoquizz · corrigé du prof</span><h1>Questions et réponses</h1></div></header>
   <nav class="tabs">${DATA.map(x=>`<button data-id="${x.id}" aria-pressed="${x.id===TAB}">${esc(x.title)}</button>`).join("")}</nav>
   <div class="qzh"><h2>${esc(z.title)}</h2><button class="prt" onclick="print()">Imprimer ce quiz</button></div>
-  <p class="qzd">${esc(z.desc)}, ${z.questions.length} questions. Les choix de réponse sont mélangés pendant la partie.</p>
-  <ol class="qs">${z.questions.map(q=>{const f=fig(q);return `<li><span class="kd">${esc(q.kind||"")}${q.proj&&q.proj.name?" · "+esc(q.proj.name):""}</span><p class="qq">${esc(q.q)}</p><div class="row${f?"":" nofig"}">${f}<div>${answer(q)}${q.why?`<p class="why">${esc(q.why)}</p>`:""}<div class="meta">${q.dur||""} secondes</div></div></div></li>`}).join("")}</ol></div>`;
+  <p class="qzd">${esc(z.desc)}, ${pl(z.questions.length,"question")}. Les choix de réponse sont mélangés pendant la partie.</p>
+  <ol class="qs">${z.questions.map(q=>{const f=fig(q);return `<li><span class="kd">${esc(q.kind||"")}${q.proj&&q.proj.name?" · "+esc(q.proj.name):""}</span><p class="qq">${txt(q.q)}</p><div class="row${f?"":" nofig"}">${f}<div>${answer(q)}${q.why?`<p class="why">${txt(q.why)}</p>`:""}<div class="meta">${q.dur||""} secondes</div></div></div></li>`}).join("")}</ol></div>`;
   app.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{TAB=b.dataset.id;render().then(()=>scrollTo(0,0))});
 }
 pin?load():gate();

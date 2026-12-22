@@ -119,7 +119,7 @@ function login(msg){
 }
 // Les 10 quiz notés de la session (plan du 2026-11-30) : au début du cours, sur la matière du cours d'avant.
 const SESSION=SESSIONQ;
-const preset=z=>[z.seance?"Séance "+z.seance:"Séance à préciser",z.n+(z.n===1?" question":" questions"),z.minutes+" min",z.poids.toLocaleString("fr-CA")+" %","v"+z.revision].join(" · ");
+const preset=z=>[z.seance?"Séance "+z.seance:"Séance à préciser",pl(z.n,"question"),z.minutes+" min",z.poids.toLocaleString("fr-CA")+" %","v"+z.revision].join(" · ");
 function setup(msg){
   clearInterval(poll);
   const allow=sessionStorage.getItem("evalAllow")||"",mins="10",t=todayQ();
@@ -148,7 +148,7 @@ function setup(msg){
      <p class="note">Tu peux aussi ajuster chaque durée dans la salle d’attente. Ces réglages restent sur l’écran privé.</p></details>
      <p class="err" id="setupError" role="alert"></p></section>
    <div class="panel"><h2>Calendrier du cours</h2>${SESSION.map(row).join("")}</div>
-   ${extra.length?`<div class="panel"><h2>Questionnaires privés et essai</h2>${extra.map(z=>`<div class="qrow"><div class="qn">·</div><div class="qi"><b>${esc(z.title)}</b><small>${z.id==="essai"?z.n+" questions · Essai non noté":preset(z)+" · À vérifier avant de lancer"}</small></div>${z.id==="essai"?"":`<button class="btn line" data-ed="${esc(z.id)}">Voir et modifier</button>`}<button class="btn line" data-go="${esc(z.id)}">Lancer</button></div>`).join("")}</div>`:""}
+   ${extra.length?`<div class="panel"><h2>Questionnaires privés et essai</h2>${extra.map(z=>`<div class="qrow"><div class="qn">·</div><div class="qi"><b>${esc(z.title)}</b><small>${z.id==="essai"?pl(z.n,"question")+" · Essai non noté":preset(z)+" · À vérifier avant de lancer"}</small></div>${z.id==="essai"?"":`<button class="btn line" data-ed="${esc(z.id)}">Voir et modifier</button>`}<button class="btn line" data-go="${esc(z.id)}">Lancer</button></div>`).join("")}</div>`:""}
    <details class="panel"><summary>Reprendre une salle</summary><p>Entre les quatre lettres de la salle encore active ou clôturée depuis moins de 24 h.</p><input class="inp" id="roomCode" maxlength="4" placeholder="Code de salle"><button class="btn line" id="recover">Retrouver la salle</button></details>
    ${unlockArchive}</div>`;
   wireArchive();
@@ -185,7 +185,7 @@ function drawEd(msg){
     <label>Durée (min)<input class="inp" id="edTime" type="number" min="1" max="60" required value="${ED.minutes}"></label>
     <label>Valeur (%)<input class="inp" id="edWeight" type="number" min="0.01" max="100" step="0.01" required value="${ED.poids}"></label>
    </div>
-   <p class="note">${ED.revision?"Version "+ED.revision+" · ":""}${ED.qs.length} questions · environ ${Math.round(tot/60)} min si chaque élève prend le temps prévu. La bonne réponse est celle cochée. L'ordre des questions et des choix est mélangé pour chaque élève.${ED.edited?" Version modifiée par toi.":""}</p>
+   <p class="note">${ED.revision?"Version "+ED.revision+" · ":""}${pl(ED.qs.length,"question")} · environ ${Math.round(tot/60)} min si chaque élève prend le temps prévu. La bonne réponse est celle cochée. L'ordre des questions et des choix est mélangé pour chaque élève.${ED.edited?" Version modifiée par toi.":""}</p>
    <p class="err" id="edmsg">${msg||""}</p>
    ${ED.qs.map((q,i)=>`<div class="panel qe"><div class="qeh"><b>Question ${i+1}</b><span class="acts"><button class="lnk" data-up="${i}"${i?"":" disabled"}>Monter</button><button class="lnk" data-dn="${i}"${i<ED.qs.length-1?"":" disabled"}>Descendre</button><button class="lnk" data-rm="${i}">Supprimer</button></span></div>
      <textarea class="inp eq" rows="2" placeholder="La question">${esc(q.q)}</textarea>
@@ -267,7 +267,7 @@ function draw(){
   if(PROJ)$("#pjmsg").textContent=ST.phase==="lobby"?"Entre ton prénom, ton nom et ton code permanent. Seul, sans documentation ni IA.":ST.phase==="open"?"Quiz en cours. Seul, sans documentation ni IA.":"Quiz terminé. Merci!";
   if(!PROJ&&!$("#lv")){
     let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}
-    app.innerHTML=`${navBar("/evaluation")}<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${ST.n} questions · ${ST.mins} min · ${ST.weight} % <button class="btn line" id="pjgo" style="margin-left:12px">Écran pour la classe</button></span></div>
+    app.innerHTML=`${navBar("/evaluation")}<div class="wrap" id="lv"><div class="top"><span class="tag">Quiz noté · ${esc(ST.title)}</span><span>${pl(ST.n,"question")} · ${ST.mins} min · ${ST.weight} % <button class="btn line" id="pjgo" style="margin-left:12px">Écran pour la classe</button></span></div>
      <div class="live"><div class="panel"><p>Sur ton téléphone ou ton portable, ouvre</p><div class="url">${esc(url)}</div><p>ou scanne ce code QR. Aucun code à taper.</p>${qr?`<div class="qr">${qr}</div>`:""}<p class="note">Quiz <span class="big" style="font-size:inherit;letter-spacing:.1em">${ST.code}</span></p></div>
       <div class="panel"><div class="clock" id="clk"></div><div class="stats" id="stats"></div><div class="acts" id="acts"></div><div id="res"></div></div></div>
      <div id="report"></div><div class="panel"><h2>Suivi des remises</h2><p id="flags" class="note" role="status"></p><div class="grid" id="grid"></div></div></div>`;

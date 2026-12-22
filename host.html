@@ -66,15 +66,15 @@ function gate(msg){
   app.innerHTML=`<div class="dash">${navBar("/host")}
    <div class="dwrap"><div class="dside">
      ${cur?`<div class="today"><span class="mono">${now?"Aujourd'hui":"Prochain quiz noté"} · ${jourQ(cur[1])} · cours ${cur[2]}</span>
-       <h2>Quiz ${ix+1} · ${esc(cur[4])}</h2><p>Quiz noté, individuel, sur la matière du cours ${cur[3]}. ${z?z.n+" questions.":"Questions pas encore écrites."}</p>
+       <h2>Quiz ${ix+1} · ${esc(cur[4])}</h2><p>Quiz noté, individuel, sur la matière du cours ${cur[3]}. ${z?pl(z.n,"question")+".":"Questions pas encore écrites."}</p>
        <a class="btn" href="/evaluation">${z?(now?"Lancer le quiz noté":"Ouvrir les quiz notés"):"Écrire les questions"}</a><hr>
-       <div class="nxt"><span>${after?`Ensuite : Quiz ${ix+2}, ${jourQ(after[1])}`:"C'est le dernier quiz de la session."}</span><span>${after?(za?za.n+" questions":"Questions à venir"):""}</span></div></div>`
+       <div class="nxt"><span>${after?`Ensuite : Quiz ${ix+2}, ${jourQ(after[1])}`:"C'est le dernier quiz de la session."}</span><span>${after?(za?pl(za.n,"question"):"Questions à venir"):""}</span></div></div>`
       :`<div class="today"><span class="mono">Quiz notés</span><h2>La session est terminée</h2><a class="btn" href="/evaluation">Voir les quiz notés</a></div>`}
      <div class="tools"><span class="mono">Outils</span><a href="/evaluation">Les 10 quiz notés : lancer, voir, modifier <span>→</span></a><a href="/corrige">Corrigé de tous les quiz <span>→</span></a><a href="/e" target="_blank">Page des étudiants (quiz notés) <span>→</span></a></div>
    </div><div class="dmain">
      <div class="dhead"><div><span class="mono">Jeu en direct · en équipes · pas noté</span><h2>Choisis un quiz et joue</h2></div><span class="badge">${QZ.length} quiz</span></div>
      <p class="err">${msg||""}</p>
-     <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span class="badge">${q.n} questions</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
+     <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span class="badge">${pl(q.n,"question")}</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
    </div></div></div>`;
   app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>create(b.dataset.q,b));
   const selected=[...app.querySelectorAll(".tile")].find(b=>b.dataset.q===location.hash.slice(1));
@@ -124,7 +124,7 @@ function lobby(){
   key="lobby:"+ST.code;paint(true);
   const url=location.host,full=location.origin+"/?c="+ST.code;
   let qr="";try{const q=qrcode(0,"M");q.addData(full);q.make();qr=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}
-  app.innerHTML=`<div class="host"><div class="top"><span class="tag">Geoquizz · GEO1118</span><span>${esc(ST.title)} · ${ST.n} questions</span></div>
+  app.innerHTML=`<div class="host"><div class="top"><span class="tag">Geoquizz · GEO1118</span><span>${esc(ST.title)} · ${pl(ST.n,"question")}</span></div>
    <div class="lobby"><div class="join"><p>Sur ton téléphone, ouvre</p><div class="url">${esc(url)}</div><p>et entre le code</p>
      <div class="code">${ST.code.split("").map(c=>`<span>${c}</span>`).join("")}</div><div class="scan">${qr?`<div class="qr">${qr}</div><span>Ou scanne le code QR</span>`:""}${fox()}</div></div>
     <div class="roster"><h1 id="nb"></h1><div class="teams"></div></div></div>
@@ -136,9 +136,9 @@ function question(rev){
   const split=q.type==="climat"||q.type==="qcm";
   let side="";
   if(q.opts){ side=`<div class="opts">${q.opts.map((o,i)=>{const n=ans.filter(p=>p.last.v===o).length,ok=rev&&o===sol.label;
-     return `<div class="opt${rev?(ok?" ok":" dim"):""}"><i class="fill" data-w="${rev&&ans.length?100*n/ans.length:0}"></i><b>${LET[i]}</b><span>${esc(o)}</span>${rev?`<em>${n}</em>`:""}</div>`}).join("")}</div>`; }
+     return `<div class="opt${rev?(ok?" ok":" dim"):""}"><i class="fill" data-w="${rev&&ans.length?100*n/ans.length:0}"></i><b>${LET[i]}</b><span>${txt(o)}</span>${rev?`<em>${n}</em>`:""}</div>`}).join("")}</div>`; }
   let mid="";
-  if(q.type==="num") mid=rev?`<div class="bignum num">${esc(solText(q,sol))}<small>${ans.filter(p=>p.last.p===1).length} bonne(s) réponse(s) sur ${ST.players.length}</small></div>`
+  if(q.type==="num") mid=rev?`<div class="bignum num">${txt(solText(q,sol))}<small>${ans.filter(p=>p.last.p===1).length} bonne(s) réponse(s) sur ${ST.players.length}</small></div>`
      :`<div class="bignum num" style="color:var(--line)">${q.prefix?esc(q.prefix)+" ":""}?${q.unit?" "+esc(q.unit):""}<small>Tape ta réponse sur ton téléphone.</small></div>`;
   else mid=`<div class="fig">${figure(rev&&q.shape?{...q,ctx:1}:q)}</div>${side}`;
   let near="",fast="";
@@ -147,9 +147,9 @@ function question(rev){
   app.innerHTML=`<div class="host"><div class="top"><span><span class="tag">${esc(q.kind)}</span> &nbsp; Question <strong>${ST.qi+1}</strong> sur ${ST.n}</span>
      <span>Réponses <strong id="cnt">${ST.players.filter(p=>p.answered).length} / ${ST.players.length}</strong> &nbsp; Code <strong>${ST.code}</strong></span></div>
    <div class="timer"${rev?" hidden":""}><i id="tm"></i></div>
-   <h1>${esc(q.q)}</h1>
+   <h1>${txt(q.q)}</h1>
    <div class="mid${split?" split":""}">${mid}</div>
-   <div class="foot">${rev?`<div class="sol"><strong>${q.type==="clic"?near:"Réponse : "+esc(solText(q,sol))}</strong>${esc(sol.why)}${fast}${sol.src?` <span class="top">Source : ${esc(sol.src)}.</span>`:""}</div>`:"<span></span>"}
+   <div class="foot">${rev?`<div class="sol"><strong>${q.type==="clic"?near:"Réponse : "+txt(solText(q,sol))}</strong>${txt(sol.why)}${fast}${sol.src?` <span class="top">Source : ${esc(sol.src)}.</span>`:""}</div>`:"<span></span>"}
      <button class="btn${rev?" pink":""}" id="nx">${rev?"Classement":"Révéler"}</button></div></div>`;
   $("#nx").onclick=advance;
   if(q.type==="qcm"&&q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));
@@ -175,7 +175,7 @@ function scores(){
 function final(){
   const P=ST.players,ord=[P[1],P[0],P[2]],hs=[22,31,16],rk=[2,1,3];
   app.innerHTML=`<div class="host"><div class="top"><span class="tag">Podium</span><span>Geoquizz · GEO1118</span></div>
-   <div class="podium">${ord.map((p,i)=>p?`<div class="step place${rk[i]}">${i===1?fox("jump"):""}<div class="nm">${esc(p.name)}</div><div class="sc num">${fr(p.score)} points</div><div class="blk" style="background:${COLORS[p.color]}" data-h="${hs[i]}">${rk[i]}</div></div>`:"").join("")}</div>
+   <div class="podium">${ord.map((p,i)=>p?`<div class="step place${rk[i]}">${i===1?fox("jump"):""}<div class="nm">${esc(p.name)}</div><div class="sc num">${pl(p.score,"point")}</div><div class="blk" style="background:${COLORS[p.color]}" data-h="${hs[i]}">${rk[i]}</div></div>`:"").join("")}</div>
    <div class="recap"><button class="btn" id="stats">Bilan de la classe</button><button class="lnk" id="ranks">Les ${P.length} résultats</button></div>
    <dialog class="report" aria-labelledby="reportTitle"></dialog>
    <div class="foot"><button class="btn line" id="ng">Choisir un autre quiz</button><button class="btn" id="ag">Rejouer avec les mêmes équipes</button></div></div>`;
@@ -195,10 +195,10 @@ function report(ranks){
     <div><b>${pct(sum("earned"),1000*sum("answered"))}</b>Précision moyenne</div>
     <div><b>${pct(sum("answered"),sum("total"))}</b>Participation</div>
     <div><b>${sum("perfect")} / ${sum("answered")}</b>Réponses parfaites</div></div>
-    ${review&&rate(review)<1?`<section><span class="tag">À revoir · Question ${review.number}</span><h3>${esc(review.question)}</h3><p>${esc(review.why||"")}</p></section>`:""}
+    ${review&&rate(review)<1?`<section><span class="tag">À revoir · Question ${review.number}</span><h3>${txt(review.question)}</h3><p>${txt(review.why||"")}</p></section>`:""}
     <p class="legend">La précision inclut les points partiels, sans bonus de rapidité. Les absences de réponse comptent seulement dans la participation.</p>
     ${rows.map(r=>`<details><summary><span>${r.number}. ${esc(r.kind)}</span><meter value="${rate(r)}" max="1"></meter><b>${pct(r.earned,1000*r.answered)}</b></summary>
-    <p><strong>${esc(r.question)}</strong></p><p>${r.answered} sur ${r.total} ont répondu · ${r.perfect} sans erreur</p><p>${esc(r.why||"")}</p></details>`).join("")}`:"<p>Bilan disponible dès la prochaine partie.</p>";
+    <p><strong>${txt(r.question)}</strong></p><p>${r.answered} sur ${r.total} ont répondu · ${r.perfect} sans erreur</p><p>${txt(r.why||"")}</p></details>`).join("")}`:"<p>Bilan disponible dès la prochaine partie.</p>";
   d.innerHTML=`<header><h2 id="reportTitle">${ranks?"Classement complet":"Bilan de la classe"}</h2><button class="btn">Fermer</button></header>${ranks?`<ol>${board}</ol>`:lesson}`;
   d.querySelector("button").onclick=()=>d.close();
   d.showModal();d.scrollTop=0;

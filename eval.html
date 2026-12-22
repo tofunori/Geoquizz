@@ -86,7 +86,7 @@ function got(r){
   if(r.qs){QS=r.qs;ANS=r.ans;invalid.clear();stop();restore(r);mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
   else if(!QS)refresh(true);
 }
-function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${R.n} questions.</p></div></div>`}
+function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${pl(R.n,"question")}.</p></div></div>`}
 function fin(){
   stop();paint(true);
   const lost=!R.confirmed&&(Object.keys(pending).length>0 || (ANS && ANS.filter(a=>a!=null).length!==R.nans));
@@ -116,10 +116,10 @@ function dots(){return `<div class="dots">${QS.map((q,i)=>`<button data-go="${i}
 function show(i){
   cur=i;paint(false);const q=QS[i],a=ANS[i];let body="";
   if(q.type==="clic")body=`<div class="fig">${figure(q)}</div><p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
-  else if(q.opts)body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${esc(o)}</span></button>`).join("")}</div>`;
+  else if(q.opts)body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${txt(o)}</span></button>`).join("")}</div>`;
   else body=`<div class="numrow"><label for="rep">${q.prefix?esc(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off" value="${a!=null?esc(String(a).replace(".",",")):""}"><span>${q.unit?esc(q.unit):""}</span></div>`;
   app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}<p id="network" role="status" hidden></p>
-   <span class="tag">${esc(q.kind)} · ${i+1} sur ${QS.length}</span><h2>${esc(q.q)}</h2>${body}<p class="saved" id="sv">${a!=null?"Réponse enregistrée":""}</p>
+   <span class="tag">${esc(q.kind)} · ${i+1} sur ${QS.length}</span><h2>${txt(q.q)}</h2>${body}<p class="saved" id="sv">${a!=null?"Réponse enregistrée":""}</p>
    <div class="nav"><button class="btn line" id="pv" ${i===0?"disabled":""}>Précédente</button>${i<QS.length-1?`<button class="btn" id="nx">Suivante</button>`:`<button class="btn pink" id="rm">Remettre</button>`}</div>
    <div id="cf"></div><p style="text-align:center"><button class="lnk" id="rm2">Remettre mon quiz maintenant</button></p></div>`;
   indicate();clock();
