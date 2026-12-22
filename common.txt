@@ -92,13 +92,15 @@ function mapSvg(q){
    <defs><radialGradient id="seag" cx="50%" cy="45%" r="75%"><stop offset="0" class="sea0"/><stop offset="1" class="sea1"/></radialGradient>
    <filter id="coast" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter>${sp?`<clipPath id="sphc"><path d="${sph}"/></clipPath>`:""}</defs>
    ${sp?`<rect class="void" width="${MW}" height="${MH}"/><path d="${sph}" fill="url(#seag)"/>`:`<rect width="${MW}" height="${MH}" fill="url(#seag)"/>`}
-   <g ${sp?`clip-path="url(#sphc)"`:""}>${GEO?`<path class="shore" filter="url(#coast)" d="${path(GEO.land)||""}"/><path class="land" d="${path(GEO.land)||""}"/><path class="cb" d="${path(GEO.borders)||""}"/>${themSvg(q,path)}`:""}</g>
+   <g ${sp?`clip-path="url(#sphc)"`:""}>${GEO?`<path class="shore" filter="url(#coast)" d="${path(GEO.land)||""}"/><path class="land" d="${path(GEO.land)||""}"/><path class="cb" d="${path(GEO.borders)||""}"/>${(q.proj.lakes||[]).map(r=>`<path class="lake" d="${path({type:"Polygon",coordinates:[r]})||""}"/>`).join("")}${themSvg(q,path)}`:""}</g>
    <g>${g}</g>${tis}${sp?`<path class="sph" d="${sph}"/>`:""}${lab}<g id="marks"></g>
    <text class="projname" x="${MW-14}" y="${q.grat?26:MH-16}" text-anchor="end">${esc(q.proj.name)}</text></svg>`;
 }
 const mark=h=>{const m=$("#marks");if(m)m.insertAdjacentHTML("beforeend",h)};
 const dot=(lat,lon,cls,color,k=1)=>{const [x,y]=XY(lat,lon);return `<circle class="${cls}" ${color?`style="fill:${color}"`:""} cx="${x}" cy="${y}" r="${13*k}"/>`};
 const target=(lat,lon)=>{const [x,y]=XY(lat,lon);return `<circle class="target halo" cx="${x}" cy="${y}" r="46"/><circle class="target" cx="${x}" cy="${y}" r="27"/><circle class="targetdot" cx="${x}" cy="${y}" r="8"/>`};
+// Bonne réponse d'une question « clic » : un point, ou une zone (contour, ligne ou plusieurs points).
+const visee=s=>!s.zone?target(s.lat,s.lon):s.zone.map(l=>l.length<2?target(...l[0]):`<path class="zone" d="${d3.geoPath(CUR)({type:"LineString",coordinates:l.map(([a,o])=>[o,a])})||""}"/>`).join("");
 const arc=(a,b)=>!CUR.stream?`<path class="link" d="M${XY(a.lat,a.lon).join(",")}L${XY(b.lat,b.lon).join(",")}"/>`:`<path class="link" d="${d3.geoPath(CUR)({type:"LineString",coordinates:[[a.lon,a.lat],[b.lon,b.lat]]})||""}"/>`;
 function pickAt(svg,e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());const r=CUR.invert([p.x,p.y]);return r&&isFinite(r[0])&&isFinite(r[1])?{lon:r[0],lat:r[1]}:null}
 
