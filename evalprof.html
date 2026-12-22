@@ -22,7 +22,7 @@ textarea.inp{font-family:var(--mono);font-size:1rem;min-height:110px;resize:vert
 @media (max-width:860px){.live{grid-template-columns:1fr}}
 .big{font-family:var(--display);font-weight:800;font-size:clamp(3rem,9vw,6.5rem);letter-spacing:.12em;line-height:1}
 .url{font-family:var(--mono);font-size:1.4rem;font-weight:600}
-.qr svg{width:180px;height:180px}
+.qr{width:max-content}.qr svg{width:180px;height:180px}
 .clock{font-family:var(--mono);font-weight:600;font-size:3rem}
 .stats{display:flex;gap:28px;font-family:var(--mono);font-size:1.05rem}
 .stats b{font-size:1.8rem;display:block;font-family:var(--display)}
@@ -366,6 +366,7 @@ function dashboard(x,archive){
   const t=Resultats.summary(x);
   const percent=n=>n==null?"—":n.toLocaleString("fr-CA")+" %";
   const val=v=>typeof v==="object"&&v!==null?JSON.stringify(v):String(v??"—");
+  const note=v=>String(v??"—").replace(".",",");
   const renderRule=(q,i)=>{
     const rule=x.rules[i];
     if(archive)return "";
@@ -377,7 +378,7 @@ function dashboard(x,archive){
   const host=$("#report");
   host.innerHTML=`<div class="panel scorecard">
     <div class="top"><span class="tag">${archive?"Archive · lecture seule":"Bilan individuel"} · v${esc(x.version)}</span><span>${esc(x.title)}</span></div>
-    <div class="numbers">${[[x.rows.length,"Copies"],[x.rows.length?t.mean+" / "+x.weight:"—","Moyenne"],[x.rows.length?t.median+" / "+x.weight:"—","Médiane"],[t.check,"À vérifier"]].map(([v,l])=>`<div><b>${esc(v)}</b>${l}</div>`).join("")}</div>
+    <div class="numbers">${[[x.rows.length,"Copies"],[x.rows.length?note(t.mean)+" / "+note(x.weight):"—","Moyenne"],[x.rows.length?note(t.median)+" / "+note(x.weight):"—","Médiane"],[t.check,"À vérifier"]].map(([v,l])=>`<div><b>${esc(v)}</b>${l}</div>`).join("")}</div>
     <p class="note">Les absences sont exclues de la moyenne. Vérifie les copies incomplètes ou fermées automatiquement avant de transférer les notes.</p>
     <div class="acts"><button id="excel" class="btn pink">Exporter en Excel</button><button id="csv" class="btn line">CSV</button></div>
     <p class="note">Ces deux fichiers contiennent des renseignements personnels en clair. Range-les dans un espace autorisé.</p>
@@ -400,7 +401,7 @@ function dashboard(x,archive){
     <details><summary>Historique du barème (${x.history.length})</summary>
       ${x.history.map(h=>`<p>${esc(Resultats.when(h.at))} · ${esc(h.reason)}</p>`).join("")}</details>
     <h2>Copies et reçus</h2>
-    ${x.rows.map(r=>`<details class="item"><summary>${esc(r.first)} ${esc(r.last)} · ${esc(r.sid)} · ${esc(r.mark)} / ${esc(x.weight)} ${!r.confirmed||r.nans<x.questions.length?"· À vérifier":""}</summary>
+    ${x.rows.map(r=>`<details class="item"><summary>${esc(r.first)} ${esc(r.last)} · ${esc(r.sid)} · ${esc(note(r.mark))} / ${esc(note(x.weight))} ${!r.confirmed||r.nans<x.questions.length?"· À vérifier":""}</summary>
        <p class="note">${esc(Resultats.when(r.at))} · ${esc(r.receipt||"Ancienne copie")}</p>
        ${r.order.map((i,j)=>`<p>${j+1}. Q${esc(i+1)} · ${esc(x.questions[i].q)}<br><strong>${esc(val(r.answers[i]))}</strong> · ${r.pts[i]==null?"Retirée":percent(Math.round(r.pts[i]*100))} (initialement ${percent(Math.round(r.original[i]*100))})</p>`).join("")}</details>`).join("")}
     </div>`;

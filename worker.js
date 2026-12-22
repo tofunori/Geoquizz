@@ -230,6 +230,10 @@ const ASSETS = [...Object.values(QUIZZES), ...Object.values(EVALZ)].flatMap((z) 
 const ALPHA = "BCDFGHJKMNPQRSTVWXZ";
 const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ALPHA[b % ALPHA.length]).join("");
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Des choix qui portent déjà un numéro ou une lettre (« Palette 2 », « Au point A ») restent dans l'ordre :
+// mélangés, la lettre du bouton contredirait celle du choix.
+const etiquette = (c) => (/^(.+) (?:[A-F]|[1-9])$/.exec(c) || [])[1];
+const melange = (a) => { const e = a.map(etiquette); return e[0] && e[0] === e[1] ? a.slice() : shuffle(a); };
 function distKm(a, b, c, d) { const R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y)); }
 const page = (body, type) => new Response(body, { headers: { "content-type": type + "; charset=utf-8", "cache-control": "no-cache" } });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control":"no-store" } });
@@ -625,7 +629,7 @@ export class Room extends DurableObject {
   startQ(i) {
     const S = this.S, q = this.QS()[i];
     S.qi = i; S.phase = "question"; S.t0 = Date.now(); S.ends = S.t0 + q.dur * 1000;
-    S.opts = q.type === "qcm" ? shuffle(q.choices) : q.type === "climat" ? shuffle([q.ville, ...shuffle(Object.keys(CLIMAT).filter((v) => v !== q.ville)).slice(0, 3)]) : null;
+    S.opts = q.type === "qcm" ? melange(q.choices) : q.type === "climat" ? shuffle([q.ville, ...shuffle(Object.keys(CLIMAT).filter((v) => v !== q.ville)).slice(0, 3)]) : null;
     for (const p of Object.values(S.players)) { p.answered = false; p.last = null; }
   }
   reveal() {

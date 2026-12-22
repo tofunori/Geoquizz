@@ -115,9 +115,9 @@ function clock(){
 function dots(){return `<div class="dots">${QS.map((q,i)=>`<button data-go="${i}" class="${ANS[i]!=null?"ok":""}${i===cur?" cur":""}">${i+1}</button>`).join("")}</div>`}
 function show(i){
   cur=i;paint(false);const q=QS[i],a=ANS[i];let body="";
-  if(q.type==="clic")body=`<div class="fig">${figure(q)}</div><p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
-  else if(q.opts)body=`<div class="fig">${figure(q)}</div><div class="opts">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${txt(o)}</span></button>`).join("")}</div>`;
-  else body=`<div class="numrow"><label for="rep">${q.prefix?esc(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off" value="${a!=null?esc(String(a).replace(".",",")):""}"><span>${q.unit?esc(q.unit):""}</span></div>`;
+  if(q.type==="clic")body=`${bloc(q)}<p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
+  else if(q.opts)body=`${bloc(q)}<div class="opts${courts(q.opts)?" duo":""}">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${txt(o)}</span></button>`).join("")}</div>`;
+  else body=`<div class="numrow"><label for="rep">${q.prefix?txt(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off" value="${a!=null?esc(String(a).replace(".",",")):""}"><span>${q.unit?txt(q.unit):""}</span></div>`;
   app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}<p id="network" role="status" hidden></p>
    <span class="tag">${esc(q.kind)} · ${i+1} sur ${QS.length}</span><h2>${txt(q.q)}</h2>${body}<p class="saved" id="sv">${a!=null?"Réponse enregistrée":""}</p>
    <div class="nav"><button class="btn line" id="pv" ${i===0?"disabled":""}>Précédente</button>${i<QS.length-1?`<button class="btn" id="nx">Suivante</button>`:`<button class="btn pink" id="rm">Remettre</button>`}</div>
