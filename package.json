@@ -10,7 +10,8 @@
     "test:connector": "node tests/connector.mjs",
     "test:securite": "node tests/securite.mjs",
     "test:seance1": "node tests/seance1.mjs",
-    "test:zones": "node tests/zones.mjs"
+    "test:zones": "node tests/zones.mjs",
+    "test:affichage": "node tests/affichage.js"
   },
   "devDependencies": {
     "d3": "7.9.0",

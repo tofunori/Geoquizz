@@ -107,7 +107,16 @@ function render(){
   key=k; paint(ST.phase==="final"||ST.phase==="scores");
   if(ST.phase==="question")question(false); else if(ST.phase==="reveal")question(true);
   else if(ST.phase==="scores")scores(); else final();
+  placeHome();
 }
+// « Accueil » reste au centre, sauf si l'en-tête est trop long : il va alors au milieu de l'espace libre.
+function placeHome(){
+  const h=$("#home"),[a,b]=document.querySelectorAll(".host>.top>span");h.style.left="";
+  if(!a||!b||innerWidth<=900)return;
+  const r=h.getBoundingClientRect(),g=a.getBoundingClientRect().right,d=b.getBoundingClientRect().left;
+  if(g+24>r.left||d-24<r.right)h.style.left=(g+d)/2+"px";
+}
+addEventListener("resize",placeHome);document.fonts?.ready.then(placeHome);
 function teams(){
   const box=$(".teams"),seen=new Set(),n=ST.players.length;
   const ready=ST.players.filter(p=>p.on).length;
@@ -129,27 +138,27 @@ function lobby(){
      <div class="code">${ST.code.split("").map(c=>`<span>${c}</span>`).join("")}</div><div class="scan">${qr?`<div class="qr">${qr}</div><span>Ou scanne le code QR</span>`:""}${fox()}</div></div>
     <div class="roster"><h1 id="nb"></h1><div class="teams"></div></div></div>
    <div class="foot"><span class="top">Précision, jusqu'à 1 000 points. Bonus de rapidité, jusqu'à 500 points. &nbsp; <button class="lnk" id="chg">Changer de quiz</button></span><button class="btn pink" id="go">Commencer</button></div></div>`;
-  $("#go").onclick=()=>send("start");$("#chg").onclick=newGame;teams();
+  $("#go").onclick=()=>send("start");$("#chg").onclick=newGame;teams();placeHome();
 }
 function question(rev){
   const q=ST.q,sol=ST.sol,ans=ST.players.filter(p=>p.last);
   const split=q.type==="climat"||q.type==="qcm";
   let side="";
-  if(q.opts){ side=`<div class="opts">${q.opts.map((o,i)=>{const n=ans.filter(p=>p.last.v===o).length,ok=rev&&o===sol.label;
+  if(q.opts){ side=`<div class="opts${q.opts.some(o=>o.length>75)?" long":""}">${q.opts.map((o,i)=>{const n=ans.filter(p=>p.last.v===o).length,ok=rev&&o===sol.label;
      return `<div class="opt${rev?(ok?" ok":" dim"):""}"><i class="fill" data-w="${rev&&ans.length?100*n/ans.length:0}"></i><b>${LET[i]}</b><span>${txt(o)}</span>${rev?`<em>${n}</em>`:""}</div>`}).join("")}</div>`; }
-  let mid="";
-  if(q.type==="num") mid=rev?`<div class="bignum num">${txt(solText(q,sol))}<small>${ans.filter(p=>p.last.p===1).length} bonne(s) réponse(s) sur ${ST.players.length}</small></div>`
-     :`<div class="bignum num" style="color:var(--line)">${q.prefix?esc(q.prefix)+" ":""}?${q.unit?" "+esc(q.unit):""}<small>Tape ta réponse sur ton téléphone.</small></div>`;
-  else mid=`<div class="fig">${figure(rev&&q.shape?{...q,ctx:1}:q)}</div>${side}`;
+  let mid="",seul=false;const juste=ans.filter(p=>p.last.p===1).length;
+  if(q.type==="num") mid=rev?`<div class="bignum num ok">${txt(solText(q,sol))}<small>${juste} ${juste>1?"bonnes réponses":"bonne réponse"} sur ${ST.players.length}</small></div>`
+     :`<div class="bignum num">${q.prefix?txt(q.prefix)+" ":""}?${q.unit?txt((q.unit[0]==="°"?"":" ")+q.unit):""}<small>Tape ta réponse sur ton téléphone.</small></div>`;
+  else {const f=rev&&q.shape?{...q,ctx:1}:q,svg=figure(f);seul=!svg;mid=(svg?`<div>${bloc(f,svg)}</div>`:"")+side;}
   let near="",fast="";
-  if(rev){const f=ans.filter(p=>p.last.p===1).sort((a,b)=>a.last.sec-b.last.sec)[0];if(f)fast=` Réponse parfaite la plus rapide : ${esc(f.name)}, en ${fr(f.last.sec,1)} s.`;}
+  if(rev){const f=ans.filter(p=>p.last.p===1).sort((a,b)=>a.last.sec-b.last.sec)[0];if(f)fast=txt(` Réponse parfaite la plus rapide : ${f.name}, en ${fr(f.last.sec,1)}\u00a0s.`);}
   if(rev&&q.type==="clic"){const b=ans.filter(p=>p.last.d!=null).sort((a,b)=>a.last.d-b.last.d)[0];near=!b?"":sol.zone&&!b.last.d?`${pl(ans.filter(p=>p.last.d===0).length,"équipe")} au bon endroit. `:`Le plus près : ${esc(b.name)}, à ${dkm(b.last.d)}. `;}
   app.innerHTML=`<div class="host"><div class="top"><span><span class="tag">${esc(q.kind)}</span> &nbsp; Question <strong>${ST.qi+1}</strong> sur ${ST.n}</span>
      <span>Réponses <strong id="cnt">${ST.players.filter(p=>p.answered).length} / ${ST.players.length}</strong> &nbsp; Code <strong>${ST.code}</strong></span></div>
    <div class="timer"${rev?" hidden":""}><i id="tm"></i></div>
-   <h1>${txt(q.q)}</h1>
-   <div class="mid${split?" split":""}">${mid}</div>
-   <div class="foot">${rev?`<div class="sol"><strong>${q.type==="clic"?near:"Réponse : "+txt(solText(q,sol))}</strong>${txt(sol.why)}${fast}${sol.src?` <span class="top">Source : ${esc(sol.src)}.</span>`:""}</div>`:"<span></span>"}
+   <h1${q.q.length>130?' class="long"':""}>${txt(q.q)}</h1>
+   <div class="mid${split?" split":""}${seul?" seul":courts(q.opts)?" court":""}">${mid}</div>
+   <div class="foot">${rev?`<div class="sol"><strong>${q.type==="clic"?near:"Réponse : "+txt(solText(q,sol))}</strong>${txt(sol.why)}${fast}${sol.src&&!["bar","pie"].includes(q.chart?.t)?` <span class="top">Source : ${esc(sol.src)}.</span>`:""}</div>`:"<span></span>"}
      <button class="btn${rev?" pink":""}" id="nx">${rev?"Classement":"Révéler"}</button></div></div>`;
   $("#nx").onclick=advance;
   if(q.type==="qcm"&&q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));

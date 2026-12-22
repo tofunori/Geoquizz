@@ -8,6 +8,13 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const $=s=>document.querySelector(s);
 let GEO=null,CUR=null;
 const MW=1600,MH=900;
+// Les figures mesurent 1600 sur 900 unités. Sur un téléphone, une unité vaut moins d'un quart de pixel : les textes,
+// les repères et les traits y sont donc plus gros, et une étiquette sur deux attend « Agrandir » (classe « alt »).
+const petit=()=>innerWidth<620;
+const cls=c=>`map${c?" "+c:""}${petit()?" tel":""}`;
+// Coupe un titre de figure en lignes d'au plus n caractères, sans couper un mot.
+const lignes=(t,n)=>t.split(" ").reduce((L,m)=>{const k=L.length-1;if(L[k]&&(L[k]+" "+m).length>n)L.push(m);else L[k]=(L[k]?L[k]+" ":"")+m;return L},[""]);
+const titre=(t,c,x,y,n,dy)=>lignes(t,n).map((l,i)=>`<text class="${c}" x="${x}" y="${y+i*dy}">${esc(l)}</text>`).join("");
 
 async function loadMap(){
   try{
@@ -45,36 +52,36 @@ const THV={dens:{b:[10,20,30,50],l:["Moins de 10","10 à 20","20 à 30","30 à 5
  pop:{b:[5,20,40,100],l:["Moins de 5","5 à 20","20 à 40","40 à 100","Plus de 100"],t:"Population, en millions",s:"Banque mondiale, 2023"}};
 function themSvg(q,path){
   const t=q.thema,D=q.data;if(!t||!D||!GEO||!GEO.c)return "";
-  const F=GEO.c.filter(f=>D[f.id]);let h="",rows=[],title="",src="";
+  const T=petit(),F=GEO.c.filter(f=>D[f.id]);let h="",rows=[],title="";
   if(t.mode==="circ"){
     const R=v=>74*Math.sqrt(v/211.1);
     h=F.slice().sort((a,b)=>D[b.id].pop-D[a.id].pop).map(f=>{const c=path.centroid(f);return `<circle class="pc" cx="${c[0]}" cy="${c[1]}" r="${R(D[f.id].pop)}"/>`}).join("");
-    const lx=70,base=MH-96;
-    return h+`<g><text class="lgt" x="${lx}" y="${base-2*R(200)-34}">Population</text>`+[200,50,10].map(v=>`<circle class="pcl" cx="${lx+R(200)}" cy="${base-R(v)}" r="${R(v)}"/><line class="pcl" x1="${lx+R(200)}" x2="${lx+2*R(200)+26}" y1="${base-2*R(v)}" y2="${base-2*R(v)}"/><text class="lgl" x="${lx+2*R(200)+36}" y="${base-2*R(v)+10}">${v} millions</text>`).join("")+`<text class="lgs" x="${lx}" y="${MH-36}">Source : Banque mondiale, 2023</text></g>`;
+    const lx=T?36:70,base=MH-50;
+    return h+`<g><text class="lgt" x="${lx}" y="${base-2*R(200)-(T?44:34)}">Population</text>`+[200,50,10].map(v=>`<g${v===50?' class="alt"':""}><circle class="pcl" cx="${lx+R(200)}" cy="${base-R(v)}" r="${R(v)}"/><line class="pcl" x1="${lx+R(200)}" x2="${lx+2*R(200)+26}" y1="${base-2*R(v)}" y2="${base-2*R(v)}"/><text class="lgl" x="${lx+2*R(200)+36}" y="${base-2*R(v)+11}">${v} millions</text></g>`).join("")+`</g>`;
   }
   if(t.mode==="cat"){
     const L=["Espagnol","Portugais","Anglais","Néerlandais"];
     h=F.map(f=>`<path class="th" fill="${PAL.cat[D[f.id].lang]}" d="${path(f)}"/>`).join("");rows=L.map((l,i)=>[PAL.cat[i],l]);title="Langue officielle principale";
   }else{
     const k=THV[t.v],cl=v=>k.b.filter(b=>v>=b).length;
-    h=F.map(f=>`<path class="th" fill="${PAL[t.pal][cl(D[f.id][t.v])]}" d="${path(f)}"/>`).join("");rows=k.l.map((l,i)=>[PAL[t.pal][i],l]);title=k.t;src=k.s;
+    h=F.map(f=>`<path class="th" fill="${PAL[t.pal][cl(D[f.id][t.v])]}" d="${path(f)}"/>`).join("");rows=k.l.map((l,i)=>[PAL[t.pal][i],l]);title=k.t;
   }
   if(t.noleg)return h;
-  const lx=70,ly=MH-(src?84:50)-rows.length*54;
-  return h+`<g><text class="lgt" x="${lx}" y="${ly-24}">${title}</text>`+rows.map((r,i)=>`<rect class="lgr" x="${lx}" y="${ly+i*54}" width="66" height="42" fill="${r[0]}"/><text class="lgl" x="${lx+86}" y="${ly+i*54+31}">${r[1]}</text>`).join("")+(src?`<text class="lgs" x="${lx}" y="${MH-36}">Source : ${src}</text>`:"")+`</g>`;
+  const lx=T?36:70,dy=T?66:56,ly=MH-40-rows.length*dy,n=T?lignes(title,18).length:1;
+  return h+`<g>${titre(title,"lgt",lx,ly-24-(n-1)*52,T?18:99,52)}`+rows.map((r,i)=>`<rect class="lgr" x="${lx}" y="${ly+i*dy}" width="66" height="${dy-12}" fill="${r[0]}"/><text class="lgl" x="${lx+84}" y="${ly+i*dy+(T?42:33)}">${r[1]}</text>`).join("")+`</g>`;
 }
 function palSvg(){
   const P=[["#fff0f5","#fbd0df","#f4a3c0","#e9719f","#d63d7c","#b00e53","#7a0637"],["#2166ac","#67a9cf","#d1e5f0","#f7f7f7","#fddbc7","#ef8a62","#b2182b"],["#1f6f9c","#d98a00","#12804a","#c8105c","#7b5ea7","#8c6d31","#5b6f7c"],["#f2f2f2","#d9d9d9","#bdbdbd","#969696","#737373","#525252","#252525"]];
-  return `<svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Quatre palettes de couleurs"><rect width="${MW}" height="${MH}" fill="#fff"/>`+P.map((p,i)=>`<text class="lgt" style="font-size:46px" x="90" y="${118+i*200+76}">Palette ${i+1}</text>`+p.map((c,j)=>`<rect class="lgr" x="${420+j*150}" y="${118+i*200}" width="150" height="124" fill="${c}"/>`).join("")).join("")+`</svg>`;
+  return `<svg class="${cls()}" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Quatre palettes de couleurs"><rect width="${MW}" height="${MH}" fill="#fff"/>`+P.map((p,i)=>`<text class="lgt" style="font-size:46px" x="90" y="${118+i*200+76}">Palette ${i+1}</text>`+p.map((c,j)=>`<rect class="lgr" x="${420+j*150}" y="${118+i*200}" width="150" height="124" fill="${c}"/>`).join("")).join("")+`</svg>`;
 }
 function mapSvg(q){
-  const pr=CUR=mkProj(q.proj),path=d3.geoPath(pr),sp=q.proj.sphere,st=q.grat||(sp?30:10);
+  const pr=CUR=mkProj(q.proj),path=d3.geoPath(pr),sp=q.proj.sphere,st=q.grat||(sp?30:10),ecart=petit()?170:110;
   let g="",lab="",lastX=-1e9;
   const inv=(L,B)=>{const p=pr([L,B]);if(!p||p[0]<0||p[0]>MW||p[1]<0||p[1]>MH)return null;const r=pr.invert(p);return near(r,[L,B])?p:null};
   for(let L=-180;L<180;L+=st){
     g+=`<path class="gr${L===0?" gr0":""}" d="${path({type:"LineString",coordinates:d3.range(-85,85.01,1).map(B=>[L,B])})||""}"/>`;
     if(q.grat&&!sp){let best=null;for(let B=-85;B<=85;B+=0.2){const p=inv(L,B);if(p&&(!best||Math.abs(p[1]-(MH-26))<Math.abs(best[1]-(MH-26))))best=p}
-      if(best&&Math.abs(best[1]-(MH-26))<8&&best[0]>70&&best[0]<MW-90&&best[0]-lastX>95&&(lastX=best[0]))lab+=`<text class="grl" x="${best[0]+8}" y="${MH-16}">${L===0?"0°":Math.abs(L)+"° "+(L<0?"O":"E")}</text>`;}
+      if(best&&Math.abs(best[1]-(MH-26))<8&&best[0]>70&&best[0]<MW-90&&best[0]-lastX>ecart&&(lastX=best[0]))lab+=`<text class="grl" x="${best[0]+8}" y="${MH-16}">${L===0?"0°":Math.abs(L)+"° "+(L<0?"O":"E")}</text>`;}
   }
   for(let B=-80;B<=80;B+=st){
     g+=`<path class="gr${B===0?" gr0":""}" d="${path({type:"LineString",coordinates:d3.range(-180,180.01,1).map(L=>[L,B])})||""}"/>`;
@@ -88,26 +95,26 @@ function mapSvg(q){
   let tis="";
   if(q.tissot){const c=[];for(let L=-150;L<=150;L+=30)for(let B=-60;B<=60;B+=30)c.push(d3.geoCircle().center([L,B]).radius(5.5)().coordinates);tis=`<path class="tis" d="${path({type:"MultiPolygon",coordinates:c})||""}"/>`;}
   const sph=sp?path({type:"Sphere"}):"";
-  return `<svg class="map${q.grat?" graton":""}" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Carte">
+  return `<svg class="${cls(q.grat?"graton":"")}" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Carte">
    <defs><radialGradient id="seag" cx="50%" cy="45%" r="75%"><stop offset="0" class="sea0"/><stop offset="1" class="sea1"/></radialGradient>
    <filter id="coast" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter>${sp?`<clipPath id="sphc"><path d="${sph}"/></clipPath>`:""}</defs>
    ${sp?`<rect class="void" width="${MW}" height="${MH}"/><path d="${sph}" fill="url(#seag)"/>`:`<rect width="${MW}" height="${MH}" fill="url(#seag)"/>`}
    <g ${sp?`clip-path="url(#sphc)"`:""}>${GEO?`<path class="shore" filter="url(#coast)" d="${path(GEO.land)||""}"/><path class="land" d="${path(GEO.land)||""}"/><path class="cb" d="${path(GEO.borders)||""}"/>${(q.proj.lakes||[]).map(r=>`<path class="lake" d="${path({type:"Polygon",coordinates:[r]})||""}"/>`).join("")}${themSvg(q,path)}`:""}</g>
-   <g>${g}</g>${tis}${sp?`<path class="sph" d="${sph}"/>`:""}${lab}<g id="marks"></g>
-   <text class="projname" x="${MW-14}" y="${q.grat?26:MH-16}" text-anchor="end">${esc(q.proj.name)}</text></svg>`;
+   <g>${g}</g>${tis}${sp?`<path class="sph" d="${sph}"/>`:""}${lab}<g id="marks"></g></svg>`;
 }
 const mark=h=>{const m=$("#marks");if(m)m.insertAdjacentHTML("beforeend",h)};
-const dot=(lat,lon,cls,color,k=1)=>{const [x,y]=XY(lat,lon);return `<circle class="${cls}" ${color?`style="fill:${color}"`:""} cx="${x}" cy="${y}" r="${13*k}"/>`};
-const target=(lat,lon)=>{const [x,y]=XY(lat,lon);return `<circle class="target halo" cx="${x}" cy="${y}" r="46"/><circle class="target" cx="${x}" cy="${y}" r="27"/><circle class="targetdot" cx="${x}" cy="${y}" r="8"/>`};
+const dot=(lat,lon,cls,color,k=1)=>{const [x,y]=XY(lat,lon);return `<circle class="${cls}" ${color?`style="fill:${color}"`:""} cx="${x}" cy="${y}" r="${13*k*(petit()?1.7:1)}"/>`};
+// La bonne réponse a toujours un liseré blanc : elle reste visible sur une image sombre ou une couleur foncée.
+const target=(lat,lon)=>{const [x,y]=XY(lat,lon),k=petit()?1.9:1.15;return `<circle class="lisere" cx="${x}" cy="${y}" r="${30*k}"/><circle class="target" cx="${x}" cy="${y}" r="${30*k}"/><circle class="targetdot" cx="${x}" cy="${y}" r="${10*k}"/>`};
 // Bonne réponse d'une question « clic » : un point, ou une zone (contour, ligne ou plusieurs points).
-const visee=s=>!s.zone?target(s.lat,s.lon):s.zone.map(l=>l.length<2?target(...l[0]):`<path class="zone" d="${d3.geoPath(CUR)({type:"LineString",coordinates:l.map(([a,o])=>[o,a])})||""}"/>`).join("");
+const visee=s=>!s.zone?target(s.lat,s.lon):s.zone.map(l=>{if(l.length<2)return target(...l[0]);const d=d3.geoPath(CUR)({type:"LineString",coordinates:l.map(([a,o])=>[o,a])})||"";return `<path class="zone lisere" d="${d}"/><path class="zone" d="${d}"/>`}).join("");
 const arc=(a,b)=>!CUR.stream?`<path class="link" d="M${XY(a.lat,a.lon).join(",")}L${XY(b.lat,b.lon).join(",")}"/>`:`<path class="link" d="${d3.geoPath(CUR)({type:"LineString",coordinates:[[a.lon,a.lat],[b.lon,b.lat]]})||""}"/>`;
 function pickAt(svg,e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());const r=CUR.invert([p.x,p.y]);return r&&isFinite(r[0])&&isFinite(r[1])?{lon:r[0],lat:r[1]}:null}
 
 function climSvg(c){
   const W=800,H=420,L=62,R=62,T=52,B=42,pw=W-L-R,ph=H-T-B,PM=180,T0=-30,T1=30;
   const yp=v=>T+ph-(v/PM)*ph,yt=v=>T+ph-((v-T0)/(T1-T0))*ph,bw=pw/12;
-  let s=`<svg class="clim" viewBox="0 0 ${W} ${H}" role="img" aria-label="Climatogramme">`;
+  let s=`<svg class="${cls("clim")}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Climatogramme">`;
   for(let k=0;k<=6;k++){const y=T+ph-k*ph/6;
     s+=`<line class="cl-ax" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text class="cl-tx cl-p" x="${L-8}" y="${y+5}" text-anchor="end">${k*30}</text><text class="cl-tx cl-tc" x="${W-R+8}" y="${y+5}">${T0+k*10}</text>`;}
   s+=`<line class="cl-zero" x1="${L}" x2="${W-R}" y1="${yt(0)}" y2="${yt(0)}"/><text class="cl-tx cl-p" x="${L-8}" y="23" text-anchor="end">mm</text><text class="cl-tx cl-tc" x="${W-R+8}" y="23">°C</text>`;
@@ -122,9 +129,10 @@ async function need(q){
   const t=q&&q.topo;if(!t||ASSET[t.key])return;
   try{const r=await fetch("/a/"+t.key);if(r.ok)ASSET[t.key]=new Uint16Array(await r.arrayBuffer())}catch(e){}
 }
-// Texte affiché : garde ensemble les milliers, les échelles, les unités et la ponctuation haute (« 1 : 50 000 »).
+// Texte affiché : garde ensemble les milliers, les échelles, les unités, les coordonnées (« 72,55° O »),
+// les traits d'union (« Sentinel-2 », « baisse-t-elle ») et la ponctuation haute (« 1 : 50 000 »).
 // Pour l'affichage seulement : les champs modifiables gardent leur texte d'origine avec esc().
-const txt=s=>esc(s).replace(/(\d) (?=\d{3}(?!\d))/g,"$1\u00a0").replace(/ (?=[?!:;%»])/g,"\u00a0").replace(/(\d\u00a0:) (?=\d)/g,"$1\u00a0").replace(/« /g,"«\u00a0").replace(/(\d) (?=(?:km|cm|mm|m)(?![\wÀ-ÿ]))/g,"$1\u00a0");
+const txt=s=>esc(s).replace(/(\d) (?=\d{3}(?!\d))/g,"$1\u00a0").replace(/ (?=[?!:;%»])/g,"\u00a0").replace(/(\d\u00a0:) (?=\d)/g,"$1\u00a0").replace(/« /g,"«\u00a0").replace(/(\d) (?=(?:km|cm|mm|ppm|m|°C)(?![\wÀ-ÿ]))/g,"$1\u00a0").replace(/° (?=\d|[NSEO](?![\wÀ-ÿ]))/g,"°\u00a0").replace(/(\d)' (?=[NSEO](?![\wÀ-ÿ]))/g,"$1'\u00a0").replace(/-(?=\d|t-|(?:ils?|elles?|on|ce|y)(?![\wÀ-ÿ]))/g,"-\u2060");
 const dkm=d=>d<1?fr(Math.round(d*100)*10)+" m":d<20?fr(d,1)+" km":fr(Math.round(d/10)*10)+" km";
 function topoBounds(t){
   const GW=192,rad=Math.PI/180,m0=156543.03*Math.cos(t.lat*rad),z=Math.max(1,Math.min(14,Math.round(Math.log2(m0/(t.wkm*1000/GW/4))))),n=256*2**z;
@@ -133,85 +141,100 @@ function topoBounds(t){
   const wpx=t.wkm*1000/(m0/2**z),hpx=wpx*9/16,x0=mx(t.lon)-wpx/2,y0=my(t.lat)-hpx/2;
   return {z,x0,y0,wpx,hpx,w:ux(x0),e:ux(x0+wpx),n:uy(y0),s:uy(y0+hpx),mx,my};
 }
+// Adoucit la rive des lacs, en escalier sur la grille des élévations.
+function flou(A,w,h){
+  const at=(i,j)=>A[Math.min(h-1,Math.max(0,j))*w+Math.min(w-1,Math.max(0,i))],o=new Array(w*h);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){let s=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++)s+=at(i+a,j+b)*(2-Math.abs(a))*(2-Math.abs(b));o[j*w+i]=s/16}
+  return o;
+}
+// Échelle graphique en bas à droite, sur un cadre : elle reste lisible par-dessus un lac, des courbes ou une image.
+function echelle(L,Lp,c){
+  const T=petit(),h=T?18:13,sx=MW-(T?92:78)-Lp,sy=MH-(T?44:38),lab=v=>v>=1000?fr(v/1000,v%1000?1:0)+" km":v+" m",a=T?46:36;
+  // La valeur du milieu disparaît quand la barre est trop courte pour trois nombres.
+  const mi=Lp/2>(lab(L/2).length+lab(L).length)*9.2+10;
+  return `<g class="${c}"><rect class="cadre" x="${sx-a}" y="${sy-(T?66:50)}" width="${Lp+a+(T?80:66)}" height="${T?98:76}" rx="12"/>
+    <rect x="${sx}" y="${sy}" width="${Lp/2}" height="${h}" class="k"/><rect x="${sx+Lp/2}" y="${sy}" width="${Lp/2}" height="${h}" class="w"/>
+    <text x="${sx}" y="${sy-13}" text-anchor="middle">0</text>${mi?`<text class="alt" x="${sx+Lp/2}" y="${sy-13}" text-anchor="middle">${lab(L/2)}</text>`:""}<text x="${sx+Lp}" y="${sy-13}" text-anchor="middle">${lab(L)}</text></g>`;
+}
 function topoSvg(q){
-  const t=q.topo,GW=192,GH=108,R=ASSET[t.key],k=MW/GW,B=topoBounds(t);
+  const t=q.topo,GW=192,GH=108,R=ASSET[t.key],k=MW/GW,B=topoBounds(t),T=petit();
   CUR=d3.geoMercator().fitExtent([[0,0],[MW,MH]],{type:"LineString",coordinates:[[B.w,B.n],[B.e,B.s]]});
-  if(!R)return `<svg class="map topo" id="map" viewBox="0 0 ${MW} ${MH}"><rect width="${MW}" height="${MH}" class="tpaper"/><text class="lgt" x="${MW/2}" y="${MH/2}" text-anchor="middle">Carte indisponible</text><g id="marks"></g></svg>`;
+  if(!R)return `<svg class="${cls("topo")}" id="map" viewBox="0 0 ${MW} ${MH}"><rect width="${MW}" height="${MH}" class="tpaper"/><text class="lgt" x="${MW/2}" y="${MH/2}" text-anchor="middle">Carte indisponible</text><g id="marks"></g></svg>`;
   const G=new Array(GW*GH),W=new Array(GW*GH);let lo=Infinity,hi=-Infinity;
   for(let i=0;i<G.length;i++){const v=(R[i]>>1)/5-100;G[i]=v;W[i]=R[i]&1;if(v<lo)lo=v;if(v>hi)hi=v}
   const tr=d3.geoPath(d3.geoTransform({point(x,y){this.stream.point(x*k,y*k)}}));
   const eq=t.eq,ix=eq*(t.idx||5),C=d3.contours().size([GW,GH]).smooth(true).thresholds(d3.range(Math.ceil((lo+0.5)/eq)*eq,hi,eq))(G);
-  const water=d3.contours().size([GW,GH]).smooth(true).thresholds([0.5])(W)[0];
-  let thin="",thick="",labs="";const placed=[];
+  const water=d3.contours().size([GW,GH]).smooth(true).thresholds([0.5])(flou(flou(W,GW,GH),GW,GH))[0];
+  let thin="",thick="",labs="";const placed=[],rings=[];
   for(const c of C){
     const isI=Math.abs(c.value/ix-Math.round(c.value/ix))<1e-6,d=tr(c)||"";
     if(!isI){thin+=d;continue}
     thick+=d;
-    for(const poly of c.coordinates)for(const ring of poly){
-      let acc=0,next=200;
-      for(let p=1;p<ring.length;p++){
-        const x0=ring[p-1][0]*k,y0=ring[p-1][1]*k,x1=ring[p][0]*k,y1=ring[p][1]*k;acc+=Math.hypot(x1-x0,y1-y0);
-        if(acc<next)continue;
-        if(x1<80||x1>MW-80||y1<50||y1>MH-110)continue;
-        if(W[Math.min(GH-1,Math.floor(ring[p][1]))*GW+Math.min(GW-1,Math.floor(ring[p][0]))])continue;
-        if(placed.some(o=>Math.hypot(o[0]-x1,o[1]-y1)<170))continue;
-        next=acc+600;placed.push([x1,y1]);
-        let a=Math.atan2(y1-y0,x1-x0)*180/Math.PI;if(a>90)a-=180;if(a<-90)a+=180;
-        labs+=`<text class="tl" transform="translate(${x1.toFixed(1)},${y1.toFixed(1)}) rotate(${a.toFixed(1)})" dy="0.35em" text-anchor="middle">${c.value}</text>`;
-      }
-    }
+    for(const poly of c.coordinates)for(const ring of poly)rings.push([c.value,ring]);
   }
-  const mpp=t.wkm*1000/MW,L=[100,200,500,1000,2000,5000,10000].reduce((b,v)=>Math.abs(v/mpp-280)<Math.abs(b/mpp-280)?v:b),Lp=L/mpp,sx=MW-64-Lp,sy=MH-44,lab=v=>v>=1000?fr(v/1000,v%1000?1:0)+" km":v+" m";
-  const pts=(t.pts||[]).map(p=>{const [x,y]=XY(p.lat,p.lon);return `<g class="tpt"><circle cx="${x}" cy="${y}" r="13"/><text x="${x+20}" y="${y-16}">${p.l}</text></g>`}).join("");
-  return `<svg class="map topo" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Carte topographique">
+  // Cotes des courbes maîtresses : loin des bords, des lacs, des points, de l'échelle et de la flèche du nord.
+  const P=(t.pts||[]).map(p=>XY(p.lat,p.lon)),bord=T?120:90;
+  const cotes=(min,pas,c,une)=>{const vues=new Set();for(const [v,ring] of rings){
+    if(une&&vues.has(v))continue;
+    let acc=0,next=une?0:200;
+    for(let p=1;p<ring.length;p++){
+      const x0=ring[p-1][0]*k,y0=ring[p-1][1]*k,x1=ring[p][0]*k,y1=ring[p][1]*k;acc+=Math.hypot(x1-x0,y1-y0);
+      if(acc<next)continue;
+      if(x1<bord||x1>MW-bord||y1<60||y1>MH-(T?150:120)||(x1>MW-(T?230:170)&&y1<(T?250:190)))continue;
+      if(W[Math.min(GH-1,Math.floor(ring[p][1]))*GW+Math.min(GW-1,Math.floor(ring[p][0]))])continue;
+      if(placed.some(o=>Math.hypot(o[0]-x1,o[1]-y1)<min)||P.some(o=>Math.abs(o[0]+20-x1)<(T?130:90)&&Math.abs(o[1]-20-y1)<(T?90:65)))continue;
+      next=acc+pas;placed.push([x1,y1]);vues.add(v);
+      let a=Math.atan2(y1-y0,x1-x0)*180/Math.PI;if(a>90)a-=180;if(a<-90)a+=180;
+      labs+=`<text class="tl${c}" transform="translate(${x1.toFixed(1)},${y1.toFixed(1)}) rotate(${a.toFixed(1)})" dy="0.35em" text-anchor="middle">${v}</text>`;
+      if(une)break;
+    }}};
+  // D'abord une cote par altitude, des plus longues courbes aux plus courtes : sur téléphone, aucune ne doit manquer.
+  if(T){rings.sort((a,b)=>b[1].length-a[1].length);cotes(150,0,"",true);cotes(270,1000,"")}
+  cotes(190,650,T?" alt":"");
+  const mpp=t.wkm*1000/MW,L=[100,200,500,1000,2000,5000,10000].reduce((b,v)=>Math.abs(v/mpp-280)<Math.abs(b/mpp-280)?v:b),Lp=L/mpp;
+  const pts=(t.pts||[]).map(p=>{const [x,y]=XY(p.lat,p.lon);return `<g class="tpt"><circle cx="${x}" cy="${y}" r="13"/><text x="${x+20}" y="${y-16}">${p.l}</text></g>`}).join(""),eqt=`Équidistance${T?"":" des courbes"} : ${eq} m`;
+  return `<svg class="${cls("topo")}" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Carte topographique">
    <rect width="${MW}" height="${MH}" class="tpaper"/><path class="tc" d="${thin}"/><path class="tci" d="${thick}"/>
    ${water?`<path class="twat" d="${tr(water)||""}"/>`:""}${labs}${pts}<g id="marks"></g>
-   <g class="tno" transform="translate(${MW-64},74)"><path d="M0,-38 L15,12 L0,3 L-15,12 Z"/><text y="44" text-anchor="middle">N</text></g>
-   <g class="tsc"><rect x="${sx}" y="${sy}" width="${Lp/2}" height="12" class="k"/><rect x="${sx+Lp/2}" y="${sy}" width="${Lp/2}" height="12" class="w"/>
-    <text x="${sx}" y="${sy-12}" text-anchor="middle">0</text><text x="${sx+Lp/2}" y="${sy-12}" text-anchor="middle">${lab(L/2)}</text><text x="${sx+Lp}" y="${sy-12}" text-anchor="middle">${lab(L)}</text></g>
-   ${t.noeq?"":`<text class="tleg" x="24" y="${MH-52}">Équidistance des courbes : ${eq} m</text>`}
-   <text class="tsrc" x="24" y="${MH-22}">Élévations : Terrain Tiles (Mapzen, données ouvertes sur AWS)</text></svg>`;
+   <g class="tno" transform="translate(${MW-(T?92:72)},${T?88:72}) scale(${T?1.4:1.1})"><rect class="cadre" x="-44" y="-50" width="88" height="112" rx="12"/><path d="M0,-38 L15,12 L0,3 L-15,12 Z"/><text y="46" text-anchor="middle">N</text></g>
+   ${echelle(L,Lp,"tsc")}
+   ${t.noeq?"":`<rect class="cadre" x="16" y="${MH-(T?84:64)}" width="${eqt.length*(T?25:16.4)+28}" height="${T?68:50}" rx="12"/><text class="tleg" x="30" y="${MH-(T?34:28)}">${eqt}</text>`}</svg>`;
 }
 function satSvg(q){
   const s=q.sat,[A,B,C]=s.c,e1=[B[0]-A[0],B[1]-A[1]],e2=[C[0]-A[0],C[1]-A[1]],det=e1[0]*e2[1]-e1[1]*e2[0];
   CUR=p=>{const dx=p[0]-A[0],dy=p[1]-A[1];return [(dx*e2[1]-dy*e2[0])/det*MW,(dy*e1[0]-dx*e1[1])/det*MH]};
   CUR.invert=p=>[A[0]+p[0]/MW*e1[0]+p[1]/MH*e2[0],A[1]+p[0]/MW*e1[1]+p[1]/MH*e2[1]];
-  const mpp=s.wkm*1000/MW,L=[500,1000,2000,5000,10000].reduce((b,v)=>Math.abs(v/mpp-280)<Math.abs(b/mpp-280)?v:b),Lp=L/mpp,sx=MW-64-Lp,sy=MH-44,lab=v=>v>=1000?fr(v/1000,v%1000?1:0)+" km":v+" m";
-  return `<svg class="map sat" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Image satellitaire">
+  const mpp=s.wkm*1000/MW,L=[500,1000,2000,5000,10000].reduce((b,v)=>Math.abs(v/mpp-280)<Math.abs(b/mpp-280)?v:b),Lp=L/mpp;
+  return `<svg class="${cls("sat")}" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Image satellitaire">
    <rect width="${MW}" height="${MH}" fill="#10202b"/><image href="/a/${s.key}" width="${MW}" height="${MH}" preserveAspectRatio="none"/>
-   <rect class="sbox" x="0" y="${MH-92}" width="${MW}" height="92"/><g id="marks"></g>
-   <g class="ssc"><rect x="${sx}" y="${sy}" width="${Lp/2}" height="12" fill="#fff"/><rect x="${sx+Lp/2}" y="${sy}" width="${Lp/2}" height="12" fill="none" stroke="#fff" stroke-width="2"/>
-    <text x="${sx}" y="${sy-12}" text-anchor="middle">0</text><text x="${sx+Lp/2}" y="${sy-12}" text-anchor="middle">${lab(L/2)}</text><text x="${sx+Lp}" y="${sy-12}" text-anchor="middle">${lab(L)}</text></g>
-   <text class="scap" x="24" y="${MH-52}">${esc(s.cap)}</text>
-   <text class="scr" x="24" y="${MH-22}">Contient des données Copernicus Sentinel modifiées</text></svg>`;
+   ${echelle(L,Lp,"ssc")}<g id="marks"></g></svg>`;
 }
 function chartSvg(q){
-  const c=q.chart;let h=`<svg class="map chart" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Graphique"><rect width="${MW}" height="${MH}" fill="#fff"/>`;
+  const c=q.chart,T=petit();let h=`<svg class="${cls("chart")}" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Graphique"><rect width="${MW}" height="${MH}" fill="#fff"/>`;
   if(c.t==="pyr"){
     const AG=["0 à 4","5 à 9","10 à 14","15 à 19","20 à 24","25 à 29","30 à 34","35 à 39","40 à 44","45 à 49","50 à 54","55 à 59","60 à 64","65 à 69","70 à 74","75 à 79","80 et plus"];
-    const mx=Math.max(...c.m,...c.f),top=mx>11?15:mx>7?12:mx>5?6:4.5,st=mx>11?5:mx>7?4:mx>5?2:1.5,cx=MW/2,gap=86,bw=600,rh=41,y0=92,x=v=>v/top*bw;
-    h+=`<text class="cht" x="${cx-gap-bw/2}" y="56" text-anchor="middle" style="fill:var(--blue)">Hommes</text><text class="cht" x="${cx+gap+bw/2}" y="56" text-anchor="middle" style="fill:var(--accent)">Femmes</text><text class="chl" x="${cx}" y="56" text-anchor="middle">Âge</text>`;
-    for(let v=0;v<=top+1e-9;v+=st)for(const s of [-1,1]){const X=cx+s*(gap+x(v));h+=`<line class="chg" x1="${X}" x2="${X}" y1="${y0-6}" y2="${y0+17*rh+6}"/><text class="chl" x="${X}" y="${y0+17*rh+40}" text-anchor="middle">${fr(v,st%1?1:0)} %</text>`}
+    const mx=Math.max(...c.m,...c.f),top=mx>11?15:mx>7?12:mx>5?6:4.5,st=mx>11?5:mx>7?4:mx>5?2:1.5,cx=MW/2,gap=T?124:96,bw=T?560:590,rh=T?40:42,y0=T?96:88,x=v=>v/top*bw;
+    h+=`<text class="cht" x="${cx-gap-bw/2}" y="58" text-anchor="middle" style="fill:var(--blue)">Hommes</text><text class="cht" x="${cx+gap+bw/2}" y="58" text-anchor="middle" style="fill:var(--accent)">Femmes</text><text class="chl" x="${cx}" y="58" text-anchor="middle">Âge</text>`;
+    for(let v=0;v<=top+1e-9;v+=st)for(const s of [-1,1]){const X=cx+s*(gap+x(v));h+=`<line class="chg" x1="${X}" x2="${X}" y1="${y0-6}" y2="${y0+17*rh+6}"/><text class="chl" x="${X}" y="${y0+17*rh+(T?58:46)}" text-anchor="middle">${fr(v,v&&st%1?1:0)} %</text>`}
     for(let i=0;i<17;i++){const y=y0+(16-i)*rh;
-      h+=`<rect x="${cx-gap-x(c.m[i])}" y="${y+3}" width="${x(c.m[i])}" height="${rh-6}" fill="var(--blue)"/><rect x="${cx+gap}" y="${y+3}" width="${x(c.f[i])}" height="${rh-6}" fill="var(--accent)"/><text class="chl" x="${cx}" y="${y+rh/2+9}" text-anchor="middle">${AG[i]}</text>`}
-    h+=`<text class="chs" x="${cx}" y="${MH-18}" text-anchor="middle">Part de la population totale, par groupe d'âge de cinq ans</text>`;
+      h+=`<rect x="${cx-gap-x(c.m[i])}" y="${y+3}" width="${x(c.m[i])}" height="${rh-6}" fill="var(--blue)"/><rect x="${cx+gap}" y="${y+3}" width="${x(c.f[i])}" height="${rh-6}" fill="var(--accent)"/><text class="chl${i%2?" alt":""}" x="${cx}" y="${y+rh/2+(T?15:11)}" text-anchor="middle">${AG[i]}</text>`}
   }else if(c.t==="bar"){
-    const L=170,R=80,T=130,B=120,pw=MW-L-R,ph=MH-T-B,mx=Math.max(...c.items.map(d=>d[1])),y0=c.y0||0,top=Math.ceil(mx/5)*5,y=v=>T+ph-(v-y0)/(top-y0)*ph,bw=pw/c.items.length;
+    const L=T?120:150,R=T?40:80,H=130,B=T?96:84,pw=MW-L-R,ph=MH-H-B,mx=Math.max(...c.items.map(d=>d[1])),y0=c.y0||0,top=Math.ceil(mx/5)*5,y=v=>H+ph-(v-y0)/(top-y0)*ph,bw=pw/c.items.length;
     h+=`<text class="cht" x="${L}" y="70">${esc(c.title)}</text>`;
-    for(let v=y0;v<=top;v+=5)h+=`<line class="chg" x1="${L}" x2="${MW-R}" y1="${y(v)}" y2="${y(v)}"/><text class="chl" x="${L-18}" y="${y(v)+10}" text-anchor="end">${v}</text>`;
-    c.items.forEach((d,i)=>{h+=`<rect x="${L+i*bw+bw*0.2}" y="${y(d[1])}" width="${bw*0.6}" height="${y(y0)-y(d[1])}" fill="var(--blue)"/><text class="cht" x="${L+i*bw+bw/2}" y="${y(d[1])-16}" text-anchor="middle">${fr(d[1],1)}</text><text class="chl" x="${L+i*bw+bw/2}" y="${MH-B+46}" text-anchor="middle">${esc(d[0])}</text>`});
+    for(let v=y0;v<=top;v+=5)h+=`<line class="chg" x1="${L}" x2="${MW-R}" y1="${y(v)}" y2="${y(v)}"/><text class="chl" x="${L-18}" y="${y(v)+(T?15:11)}" text-anchor="end">${v}</text>`;
+    c.items.forEach((d,i)=>{h+=`<rect x="${L+i*bw+bw*0.2}" y="${y(d[1])}" width="${bw*0.6}" height="${y(y0)-y(d[1])}" fill="var(--blue)"/><text class="cht" x="${L+i*bw+bw/2}" y="${y(d[1])-16}" text-anchor="middle">${fr(d[1],1)}</text><text class="chl" x="${L+i*bw+bw/2}" y="${MH-B+(T?62:48)}" text-anchor="middle">${esc(d[0])}</text>`});
   }else{
-    const R=300,cx=520,cy=480,arcs=d3.pie().sort(null).value(d=>d[1])(c.items),arc=d3.arc().innerRadius(0).outerRadius(R);
-    h+=`<text class="cht" x="90" y="70">${esc(c.title)}</text><g transform="translate(${cx},${cy})">${arcs.map((a,i)=>`<path d="${arc(a)}" fill="${COLORS[i%COLORS.length]}" stroke="#fff" stroke-width="2"/>`).join("")}</g>`;
-    c.items.forEach((d,i)=>{h+=`<rect x="980" y="${150+i*56}" width="38" height="38" fill="${COLORS[i%COLORS.length]}"/><text class="chl" x="1034" y="${150+i*56+29}">${esc(d[0])}</text>`});
+    const R=T?320:350,cx=T?400:500,cy=T?530:500,dy=60,ly=150,arcs=d3.pie().sort(null).value(d=>d[1])(c.items),arc=d3.arc().innerRadius(0).outerRadius(R);
+    h+=`${titre(c.title,"cht",T?40:90,T?64:78,T?34:99,58)}<g transform="translate(${cx},${cy})">${arcs.map((a,i)=>`<path d="${arc(a)}" fill="${COLORS[i%COLORS.length]}" stroke="#fff" stroke-width="2"/>`).join("")}</g>`;
+    c.items.forEach((d,i)=>{h+=`<rect x="${T?900:1000}" y="${ly+i*dy}" width="42" height="42" fill="${COLORS[i%COLORS.length]}"/><text class="chl" x="${T?960:1060}" y="${ly+i*dy+(T?37:33)}">${esc(d[0])}</text>`});
   }
-  return h+`<text class="chs" x="${MW-24}" y="${c.t==="pyr"?MH-18:MH-22}" text-anchor="end">${c.t==="pyr"?"":"Source : "+esc(c.src)}</text></svg>`;
+  return h+"</svg>";
 }
 // Silhouette d'un pays (quiz des formes). Projection azimutale équivalente centrée sur le pays : la forme est juste.
 // Avec q.ctx (réponse dévoilée sur l'écran du prof) : le même pays en couleur, entouré de ses voisins.
 function shapeSvg(q){
   const f=GEO&&GEO.c&&GEO.c.find(c=>c.id===q.shape);
-  if(!f)return `<svg class="map" id="map" viewBox="0 0 ${MW} ${MH}"><rect width="${MW}" height="${MH}" fill="#fff"/><text class="lgt" x="${MW/2}" y="${MH/2}" text-anchor="middle">Carte indisponible</text><g id="marks"></g></svg>`;
+  if(!f)return `<svg class="${cls()}" id="map" viewBox="0 0 ${MW} ${MH}"><rect width="${MW}" height="${MH}" fill="#fff"/><text class="lgt" x="${MW/2}" y="${MH/2}" text-anchor="middle">Carte indisponible</text><g id="marks"></g></svg>`;
   const P=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates,poly=c=>({type:"Polygon",coordinates:c});
   const A=P.map(c=>d3.geoArea(poly(c))),im=A.indexOf(Math.max(...A)),c0=d3.geoCentroid(poly(P[im])),deg=180/Math.PI;
   const rad=d3.max(P[im][0],p=>d3.geoDistance(p,c0))*deg;
@@ -223,10 +246,22 @@ function shapeSvg(q){
   const path=d3.geoPath(pr);CUR=pr;
   const body=q.ctx?`<rect width="${MW}" height="${MH}" fill="url(#seag)"/><path class="land" d="${path(GEO.land)||""}"/><path class="cb" d="${path(GEO.borders)||""}"/><path d="${path(g)||""}" fill="var(--accent)" stroke="var(--accent)" stroke-width="1"/>`
     :`<rect width="${MW}" height="${MH}" fill="#fff"/><path d="${path(g)||""}" fill="var(--ink)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
-  return `<svg class="map" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Silhouette d'un pays"><defs><radialGradient id="seag" cx="50%" cy="45%" r="75%"><stop offset="0" class="sea0"/><stop offset="1" class="sea1"/></radialGradient></defs>${body}<g id="marks"></g><text class="projname" x="${MW-14}" y="${MH-16}" text-anchor="end">${q.ctx?"Le pays et ses voisins":"Projection azimutale équivalente centrée sur le pays"}</text></svg>`;
+  return `<svg class="${cls()}" id="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Silhouette d'un pays"><defs><radialGradient id="seag" cx="50%" cy="45%" r="75%"><stop offset="0" class="sea0"/><stop offset="1" class="sea1"/></radialGradient></defs>${body}<g id="marks"></g></svg>`;
 }
 function figure(q){return q.shape?shapeSvg(q):q.clim?climSvg(q.clim):q.fig==="pal"?palSvg():q.chart?chartSvg(q):q.topo?topoSvg(q):q.sat?satSvg(q):q.proj?mapSvg(q):""}
-function solText(q,sol){return q.type==="num"?(q.prefix?q.prefix+" ":"")+Number(sol.ans).toLocaleString("fr-CA")+(q.unit?" "+q.unit:""):sol.label}
+// Source, projection et date : sous la figure, en texte normal, plutôt qu'en petits caractères dans l'image.
+function credit(q){
+  const t=q.thema,c=q.chart,s=t&&!t.noleg&&(t.mode==="circ"?THV.pop.s:t.mode==="cat"?"":THV[t.v].s);
+  return q.shape?(q.ctx?"Le pays et ses voisins":"Projection azimutale équivalente centrée sur le pays")
+    :c?(c.t==="pyr"?"Part de la population totale, par groupe d'âge de cinq ans":"Source : "+c.src)
+    :q.topo?"Élévations : Terrain Tiles (Mapzen, données ouvertes sur AWS)"
+    :q.sat?q.sat.cap+". Contient des données Copernicus Sentinel modifiées"
+    :q.proj&&q.type!=="climat"?(s?"Source : "+s+". ":"")+q.proj.name:"";
+}
+const bloc=(q,svg=figure(q))=>{const c=svg?credit(q):"";return `<div class="fig">${svg}</div>${c?`<p class="credit">${txt(c)}</p>`:""}`};
+// Choix courts : deux par deux sur téléphone, et plus de place pour la figure au tableau.
+const courts=o=>!!o&&o.every(c=>c.length<=24&&c.split(/[ -]/).every(m=>m.length<=13));
+function solText(q,sol){return q.type==="num"?(q.prefix?q.prefix+" ":"")+Number(sol.ans).toLocaleString("fr-CA")+(q.unit?(q.unit[0]==="°"?"":" ")+q.unit:""):sol.label}
 
 // Lignes de niveau décoratives : champ lisse, tracé par carrés mobiles.
 function contours(cv,seed=1){
@@ -315,8 +350,9 @@ function enableZoom(){
   const viewer=document.createElement("div");
   viewer.className="viewer";
   fig.replaceWith(viewer);
-  viewer.innerHTML='<div class="viewport"></div><button type="button" class="enlarge" aria-label="Agrandir la figure">⤢ Agrandir</button>';
-  const viewport=viewer.firstChild,open=viewer.lastChild;
+  viewer.innerHTML='<div class="viewport"></div><div class="sous"><button type="button" class="enlarge" aria-label="Agrandir la figure">⤢ Agrandir</button></div>';
+  const viewport=viewer.firstChild,open=viewer.querySelector(".enlarge"),credit=viewer.nextElementSibling;
+  if(credit?.classList.contains("credit"))open.before(credit);
   viewport.append(fig);
   open.onclick=()=>{
     const modal=document.createElement("dialog");
@@ -342,6 +378,15 @@ function enableZoom(){
     minus.onclick=()=>scale(level-1);plus.onclick=()=>scale(level+1);
     scale(innerWidth<650?3:2);
   };
+}
+// Téléphone : la question et tous ses choix tiennent sans défiler. On resserre par étapes, seulement au besoin.
+function ajuste(){
+  const p=$(".play"),fin=p&&(p.querySelector("#ok")||[...p.querySelectorAll(".opt")].pop());
+  if(!fin||innerWidth>=620)return;
+  const trop=()=>Math.ceil(fin.getBoundingClientRect().bottom+scrollY+6-innerHeight);
+  for(const c of ["serre1","serre2"]){if(trop()<=0)return;p.classList.add(c)}
+  const v=p.querySelector(".viewport"),h=v&&v.offsetHeight,x=trop();
+  if(h&&x>0)v.style.width=Math.max(80,100-100*x/h)+"%";
 }
 function fox(pose="idle"){
   return '<span aria-hidden="true" class="fox '+pose+'"></span>';
