@@ -116,8 +116,8 @@ export function privateTools(bank,all){
       return {...meta,desc:v.desc||"",...(analyse ? {analyse:review(v.questions,meta.minutes)} : {questions:v.questions.map(question)})};
     },
     history:a=>request("history",a),
-    restore:({quiz,revision,cible,motif})=>request("set",{quiz,revision,restore:cible,auteur:"ChatGPT",motif:"Retour à v"+cible+" · "+motif}),
-    save:async({quiz,revision,motif,questions,...props},compile)=>{
+    restore:({quiz,revision,cible,motif},auteur)=>request("set",{quiz,revision,restore:cible,auteur,motif:"Retour à v"+cible+" · "+motif}),
+    save:async({quiz,revision,motif,questions,...props},compile,auteur)=>{
       const prev=quiz ? await request("get",{quiz}) : null;
       if(prev && details(quiz,prev).revision!==revision)throw new Error("Version périmée. Relis le questionnaire.");
       if(!quiz)quiz="pr"+crypto.randomUUID().replaceAll("-","").slice(0,18);
@@ -139,7 +139,7 @@ export function privateTools(bank,all){
         }
         return {...original,...edits};
       }) : prev.questions;
-      return request("set",{quiz,revision:revision||0,auteur:"ChatGPT",motif:motif||"Création",
+      return request("set",{quiz,revision:revision||0,auteur,motif:motif||"Création",
         v:{...prev,...props,questions:qs}});
     }
   };

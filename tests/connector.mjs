@@ -1,29 +1,46 @@
 // Run only against an isolated local Worker with HOST_USER=prof and HOST_PIN=test.
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
-const base="http://127.0.0.1:8787";
+const base=process.env.BASE || "http://127.0.0.1:8787";
 const resource=base+"/mcp";
-const redirect_uri="https://chatgpt.com/connector_platform_oauth_redirect";
+const CHATGPT={nom:"ChatGPT",redirect_uri:"https://chatgpt.com/connector_platform_oauth_redirect"};
+const CLAUDE={nom:"Claude",redirect_uri:"https://claude.ai/api/mcp/auth_callback"};
 const post=(url, body, headers={})=>fetch(base+url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
 async function json(r){
   const body=await r.text();
   if(!r.ok)throw new Error(r.status+" "+body.slice(0,400));
   return JSON.parse(body);
 }
-const register=uri=>post("/register",{redirect_uris:[uri],client_name:"ChatGPT",token_endpoint_auth_method:"none",grant_types:["authorization_code","refresh_token"],response_types:["code"]});
+const register=(...uris)=>post("/register",{redirect_uris:uris,client_name:"Essai",token_endpoint_auth_method:"none",grant_types:["authorization_code","refresh_token"],response_types:["code"]});
 assert.equal((await post("/mcp",{})).status,401);
-assert.equal((await register("https://example.org/")).status,400);
+for(const uri of ["https://example.org/","https://claude.ai/","https://claude.ai/api/mcp/auth_callback/","https://claude.ai/api/mcp/auth_callback?x=1",
+  "http://claude.ai/api/mcp/auth_callback","https://claude.ai.example.org/api/mcp/auth_callback","https://faux.claude.ai/api/mcp/auth_callback",
+  "https://chatgpt.com/api/mcp/auth_callback","http://localhost:3118/callback"])
+  assert.equal((await register(uri)).status,400,uri);
+assert.equal((await register(CLAUDE.redirect_uri,"https://example.org/")).status,400);
+assert.equal((await register()).status,400);
+assert.equal((await register("https://claude.com/api/mcp/auth_callback")).status,201);
 const metadata=await json(await fetch(base+"/.well-known/oauth-protected-resource/mcp"));
 assert.equal(metadata.resource,resource);
-const {client_id}=await json(await register(redirect_uri));
+for(const c of [CHATGPT,CLAUDE])c.client_id=(await json(await register(c.redirect_uri))).client_id;
 const code_verifier=randomBytes(48).toString("base64url");
 const code_challenge=createHash("sha256").update(code_verifier).digest("base64url");
-const params=new URLSearchParams({response_type:"code",scope:"quiz",resource,client_id,redirect_uri,state:"xyz",code_challenge,code_challenge_method:"S256"});
-async function connect(assessments){
-const page=await fetch(base+"/authorize?"+params);
+const request=({client_id,redirect_uri})=>new URLSearchParams({response_type:"code",scope:"quiz",resource,client_id,redirect_uri,state:"xyz",code_challenge,code_challenge_method:"S256"});
+// Un client ne peut pas emprunter l'adresse de retour d'un autre, ni se passer de PKCE.
+assert((await fetch(base+"/authorize?"+request({...CHATGPT,redirect_uri:CLAUDE.redirect_uri}))).status>=400);
+{const sans=request(CLAUDE);sans.delete("code_challenge");sans.delete("code_challenge_method");
+assert((await fetch(base+"/authorize?"+sans)).status>=400);}
+async function connect(assessments,client=CHATGPT){
+const {client_id,redirect_uri,nom}=client;
+const page=await fetch(base+"/authorize?"+request(client));
 assert.equal(page.status,200);
+const site=new URL(redirect_uri).origin, autre=client===CLAUDE?CHATGPT:CLAUDE;
+assert(page.headers.get("content-security-policy").includes("form-action 'self' "+site));
+assert(!page.headers.get("content-security-policy").includes(new URL(autre.redirect_uri).origin));
 const cookie=page.headers.getSetCookie().map(s=>s.split(";")[0]).join("; ");
-const handle=(await page.text()).match(/name="handle" value="([^"]+)"/)[1];
+const texte=await page.text();
+assert(texte.includes("Relier Geoquizz à "+nom) && texte.includes("Retour vers <strong>"+new URL(site).host) && !texte.includes(autre.nom));
+const handle=texte.match(/name="handle" value="([^"]+)"/)[1];
 function authorize(pin){
   return fetch(base+"/authorize",{method:"POST",headers:{cookie,Origin:base},redirect:"manual",body:new URLSearchParams({handle,user:"prof",pin,choice:"allow",assessments})});
 }
@@ -31,15 +48,17 @@ assert.equal((await authorize("wrong")).status,403);
 const ok=await authorize("test");
 assert.equal(ok.status,303);
 const returned=new URL(ok.headers.get("location"));
+assert.equal(returned.origin+returned.pathname,redirect_uri);
 assert.equal(returned.searchParams.get("state"),"xyz");
 assert.equal(returned.searchParams.get("iss"),base);
 const code=returned.searchParams.get("code");
 const token=body=>fetch(base+"/token",{method:"POST",body:new URLSearchParams({client_id,resource,...body})}).then(json);
-return await token({code,redirect_uri,code_verifier,grant_type:"authorization_code"});
+const premier=await token({code,redirect_uri,code_verifier,grant_type:"authorization_code"});
+return {...premier,...await token({refresh_token:premier.refresh_token,grant_type:"refresh_token"})};
 }
 let auth=await connect("no");
 assert(auth.access_token);
-console.log("OAuth, redirection, refus, consentement, PKCE OK");
+console.log("OAuth, redirection, refus, consentement, PKCE, renouvellement OK");
 let seq=0;
 async function rpc(method,params={}){
   const r=await json(await post("/mcp",{jsonrpc:"2.0",method,params,id:++seq},{Authorization:"Bearer "+auth.access_token,Accept:"application/json, text/event-stream"}));
@@ -61,6 +80,7 @@ await tool("modifier_evaluation_privee",{quiz:"quiz1",motif:"Essai",revision:1,t
 await tool("lister_quiz");
 auth=await connect("yes");
 const {integres}=await tool("lister_quiz");
+const parChatGPT=auth;
 assert(integres.some(q=>q.id==="bases"));
 await tool("lire_quiz",{id:"essai"},true);
 const q={type:"qcm",q:"Capitale du Canada ?",choices:["Québec","Toronto","Ottawa","Victoria"],ans:2,why:"Ottawa est la capitale fédérale."};
@@ -79,6 +99,22 @@ await tool("publier_quiz",{id:privateQuiz.quiz,revision:1},true);
 assert(!(await json(await fetch(base+"/api/quizzes"))).some(z=>z.id===privateQuiz.quiz));
 assert((await json(await post("/api/eval/quizzes",{pin:"prof:test"}))).some(z=>z.id===privateQuiz.quiz));
 console.log("Dépôt MCP privé isolé du catalogue en direct OK");
+{
+  // Même parcours depuis Claude : l'accès aux évaluations dépend aussi de la case cochée, et l'historique nomme le bon client.
+  auth=await connect("no",CLAUDE);
+  assert((await tool("lister_quiz")).integres.length);
+  await tool("lister_evaluations_privees",{},true);
+  auth=await connect("yes",CLAUDE);
+  const {quiz}=await tool("creer_evaluation_privee",{...data,title:"Depuis Claude"});
+  await tool("modifier_evaluation_privee",{quiz,revision:1,motif:"Titre",title:"Encore Claude"});
+  await tool("restaurer_evaluation_privee",{quiz,revision:2,cible:1,motif:"Retour"});
+  const auteurs=async()=>(await tool("historique_evaluation_privee",{quiz})).versions.map(v=>v.auteur);
+  assert.deepEqual(await auteurs(),["Claude","Claude","Claude"]);
+  auth=parChatGPT;
+  await tool("modifier_evaluation_privee",{quiz,revision:3,motif:"Titre",title:"Depuis ChatGPT"});
+  assert.equal((await auteurs())[0],"ChatGPT");
+  console.log("Claude — connexion, consentement, évaluations et historique OK ; ChatGPT reste connecté");
+}
 {
   const {quiz}=privateQuiz, pin="prof:test", motif="Test de révision";
   if(process.env.TEST_BASELINE){
@@ -206,5 +242,6 @@ if(process.env.TEST_UI){
   const html=(await rpc("resources/read",{uri})).contents[0].text;
   const draft=await tool("creer_quiz",data);
   await verifyUI({html,draft,tool,base});
-  await (await import("./consent.mjs")).verifyConsent(base,params,redirect_uri);
+  const {verifyConsent}=await import("./consent.mjs");
+  for(const c of [CHATGPT,CLAUDE])await verifyConsent(base,request(c),c.redirect_uri);
 }
