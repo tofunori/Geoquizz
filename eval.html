@@ -23,6 +23,7 @@
 .lnk{background:none;border:0;padding:0;text-decoration:underline;color:var(--muted);font:inherit;align-self:flex-start;cursor:pointer}
 /* Portable : plus grand et plus aéré */
 @media (min-width:1000px) and (min-height:600px){.play{max-width:960px;font-size:1.25rem;gap:20px;padding-top:40px}.play h2{font-size:2.1rem}.dots button{width:46px;height:46px;font-size:1.1rem}.ebar .left{font-size:1.8rem}.opt{padding:.85em 1.1em;font-size:1.3rem}.nav .btn{font-size:1.2rem}}
+.fig:has(>.attente){display:grid;place-items:center;aspect-ratio:16/9} .attente{color:var(--muted);font-weight:600}
 .proof{overflow-wrap:anywhere;font-size:.92rem}.proof code{font-size:.85em}#network{padding:10px 14px;color:#683b00;background:#fff1cf;border-radius:10px;font-weight:600;font-size:.92rem}
 </style>
 </head><body>
@@ -57,7 +58,6 @@ function gate(msg){
    <label for="sid">Ton code permanent UQTR</label><input class="inp num" id="sid" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD12345678" style="text-transform:uppercase" value="${esc(P.sid||"")}">`;
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz en classe</span><h1>Geoquizz</h1>
    ${codeRow}${who}
-   <p class="hint">Seul, sans documentation ni IA.</p>
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
   if($("#notme"))$("#notme").onclick=()=>{full=true;ME=null;try{sessionStorage.removeItem("quizMoi")}catch(e){}if(S){S.first=S.last=S.sid="";S.tok=null;keep()}gate()};
   $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.toUpperCase().replace(/[\s-]/g,""),first=$("#first").value.trim(),last=$("#last").value.trim();
@@ -69,9 +69,14 @@ function gate(msg){
 function keepForm(code,sid,first,last,msg){S={...(S||{}),code,typed:code,sid,first,last};gate(msg)
 }
 function stop(){clearInterval(poll);poll=null;cancelAnimationFrame(timer)}
+// Le jeton est choisi ici et gardé avant l'envoi. Si la réponse du serveur se perd, l'étudiant revient avec
+// le même jeton : le serveur le reconnaît, au lieu de le prendre pour un deuxième appareil.
+const jeton=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 async function join(){
-  try{const r=await api("join",{});S.tok=r.tok;R=null;if(r.code)S.code=r.code;keep();keepMe();got(r)}
-  catch(e){if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate(QC?"Ce quiz n'existe plus. Scanne le code QR affiché maintenant.":"Aucun quiz n'est ouvert pour l'instant. Attends que le prof le lance, puis clique sur Entrer.")}gate(esc(e.message))}
+  S.tok||=jeton();keep();let r;
+  try{r=await api("join",{})}
+  catch(e){if(e.status===404){S={first:S.first,last:S.last,sid:S.sid};keep();return gate(QC?"Ce quiz n'existe plus. Scanne le code QR affiché maintenant.":"Aucun quiz n'est ouvert pour l'instant. Attends que le prof le lance, puis clique sur Entrer.")}return gate(e.status?esc(e.message):"La connexion est lente ou coupée. Clique de nouveau sur Entrer.")}
+  S.tok=r.tok;R=null;if(r.code)S.code=r.code;keep();keepMe();got(r);
 }
 async function refresh(full){
   if(sending)return;
@@ -83,7 +88,7 @@ function got(r){
   if(R?.done||r.now<(R?.now||0))return;R=r;off=r.now-Date.now();
   if(r.done||r.phase==="closed")return fin();
   if(r.phase==="lobby"){wait();if(!poll)poll=setInterval(()=>refresh(true),2000);return}
-  if(r.qs){QS=r.qs;ANS=r.ans;invalid.clear();stop();restore(r);mapReady.then(()=>Promise.all(QS.map(need))).then(()=>{show(cur);poll=setInterval(()=>refresh(false),15000)})}
+  if(r.qs){QS=r.qs;ANS=r.ans;invalid.clear();stop();restore(r);show(cur);poll=setInterval(()=>refresh(false),15000);QS.forEach(fond)}
   else if(!QS)refresh(true);
 }
 function wait(){paint(true);app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span>${esc(R.title)}</span></div><div class="center"><div class="pulse"></div><div class="disp">Tu es prêt</div><p>Le quiz commence au signal du prof. ${pl(R.n,"question")}.</p></div></div>`}
@@ -113,26 +118,44 @@ function clock(){
   timer=requestAnimationFrame(clock);
 }
 function dots(){return `<div class="dots">${QS.map((q,i)=>`<button data-go="${i}" class="${ANS[i]!=null?"ok":""}${i===cur?" cur":""}">${i+1}</button>`).join("")}</div>`}
+// Le chrono court déjà : les questions s'affichent tout de suite, et seule une question avec carte attend son fond.
+// Retourne la promesse du fond qui manque encore, ou null si la figure peut être dessinée.
+const tirages=new Map();
+function fond(q){
+  if(q.topo){
+    const k=q.topo.key;if(ASSET[k])return null;
+    if(!tirages.has(k))tirages.set(k,need(q).then(()=>{if(!ASSET[k])tirages.delete(k)}));
+    return tirages.get(k);
+  }
+  return !GEO&&(q.shape||q.proj&&!q.clim&&!q.chart&&!q.sat&&q.fig!=="pal")?mapReady:null;
+}
+// Repères, clic sur la carte et « Agrandir » : à refaire quand la figure arrive après la question.
+function carte(i){
+  const q=QS[i],a=ANS[i],svg=$("#map");
+  if(q.type==="clic"&&svg){
+    svg.classList.add("live");
+    if(a)mark(dot(a.lat,a.lon,"pick",null,1.25));
+    svg.addEventListener("click",e=>{const p=pickAt(svg,e);if(!p)return;$("#marks").innerHTML=dot(p.lat,p.lon,"pick",null,1.25);save(i,p)});
+  }else if(q.opts&&q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));
+  enableZoom();
+}
 function show(i){
-  cur=i;paint(false);const q=QS[i],a=ANS[i];let body="";
-  if(q.type==="clic")body=`${bloc(q)}<p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
-  else if(q.opts)body=`${bloc(q)}<div class="opts${courts(q.opts)?" duo":""}">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${txt(o)}</span></button>`).join("")}</div>`;
+  cur=i;paint(false);const q=QS[i],a=ANS[i],attente=fond(q);let body="";
+  const vue=attente?bloc(q,'<p class="attente" role="status">Chargement de la carte…</p>'):bloc(q);
+  if(q.type==="clic")body=`${vue}<p class="hint">Touche la carte pour placer ton repère. Tu peux le déplacer.</p>`;
+  else if(q.opts)body=`${vue}<div class="opts${courts(q.opts)?" duo":""}">${q.opts.map((o,k)=>`<button class="opt${a===o?" sel":""}" data-k="${k}"><b>${LET[k]}</b><span>${txt(o)}</span></button>`).join("")}</div>`;
   else body=`<div class="numrow"><label for="rep">${q.prefix?txt(q.prefix):"Réponse"}</label><input class="inp num" id="rep" inputmode="decimal" autocomplete="off" value="${a!=null?esc(String(a).replace(".",",")):""}"><span>${q.unit?txt(q.unit):""}</span></div>`;
   app.innerHTML=`<div class="play"><div class="ebar"><span>${esc(S.first||"")} ${esc(S.last||"")} · ${esc(S.sid)}</span><span class="left" id="left"></span></div>${dots()}<p id="network" role="status" hidden></p>
    <span class="tag">${esc(q.kind)} · ${i+1} sur ${QS.length}</span><h2>${txt(q.q)}</h2>${body}<p class="saved" id="sv">${a!=null?"Réponse enregistrée":""}</p>
    <div class="nav"><button class="btn line" id="pv" ${i===0?"disabled":""}>Précédente</button>${i<QS.length-1?`<button class="btn" id="nx">Suivante</button>`:`<button class="btn pink" id="rm">Remettre</button>`}</div>
    <div id="cf"></div><p style="text-align:center"><button class="lnk" id="rm2">Remettre mon quiz maintenant</button></p></div>`;
   indicate();clock();
-  if(q.type==="clic"){
-    const svg=$("#map");svg.classList.add("live");
-    if(a)mark(dot(a.lat,a.lon,"pick",null,1.25));
-    svg.addEventListener("click",e=>{const p=pickAt(svg,e);if(!p)return;$("#marks").innerHTML=dot(p.lat,p.lon,"pick",null,1.25);save(i,p)});
-  }else if(q.opts){
-    if(q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));
+  if(q.opts){
     app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{app.querySelectorAll(".opt").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");save(i,q.opts[+b.dataset.k])});
-  }else{const inp=$("#rep");if(invalid.has(i)){inp.value=invalid.get(i);$("#sv").textContent="Écris un nombre."}inp.onchange=()=>{const t=inp.value.replace(/[\s\u00a0\u202f]/g,"").replace(",",".");const v=Number(t);save(i,t===""?null:Number.isFinite(v)?v:undefined)};
+  }else if(q.type!=="clic"){const inp=$("#rep");if(invalid.has(i)){inp.value=invalid.get(i);$("#sv").textContent="Écris un nombre."}inp.onchange=()=>{const t=inp.value.replace(/[\s\u00a0\u202f]/g,"").replace(",",".");const v=Number(t);save(i,t===""?null:Number.isFinite(v)?v:undefined)};
     inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();inp.blur()}}}
-  enableZoom();
+  if(!attente)carte(i);
+  else attente.then(()=>{if(QS[cur]!==q||!$(".attente"))return;$(".play .fig").innerHTML=figure(q);carte(cur)});
   $("#pv").onclick=()=>{flush();show(i-1)};
   if($("#nx"))$("#nx").onclick=()=>{flush();show(i+1)};
   if($("#rm"))$("#rm").onclick=ask; $("#rm2").onclick=ask;

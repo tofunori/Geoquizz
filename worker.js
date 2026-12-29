@@ -549,7 +549,8 @@ export class Room extends DurableObject {
       }
       if (!s.done && s.tok && s.tok === b.tok && first && last) { s.first = first; s.last = last; }
       if (s.tok && s.tok !== b.tok) return out({ error: "Ce code est déjà utilisé sur un autre appareil. Lève la main pour que le prof le débloque." }, 409);
-      if (!s.tok) s.tok = rid(12);
+      // Le jeton proposé par la page permet de revenir si la réponse d'entrée s'est perdue en route.
+      if (!s.tok) s.tok = /^[a-f0-9]{32}$/.test(b.tok) ? b.tok : rid(12);
       dirty.add(sid);
     } else if (!s || !s.tok || s.tok !== b.tok) return out({ error: "relog" }, 401);
     if (now-s.seen>=10000 || op!=="poll"){s.seen=now;dirty.add(sid)}
