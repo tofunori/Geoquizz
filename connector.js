@@ -51,7 +51,7 @@ function compile(source, builtins, assetsOf) {
   return payload;
 }
 
-export async function serveMcp(req, env, { builtins, climate, assetsOf, assessments, canAssess }) {
+export async function serveMcp(req, env, { builtins, climate, assetsOf, assessments, canAssess, client }) {
   const origin = new URL(req.url).origin;
   if (req.headers.has("Origin") && req.headers.get("Origin") !== origin)
     return new Response("Origine refusée", { status: 403 });
@@ -124,7 +124,7 @@ export async function serveMcp(req, env, { builtins, climate, assetsOf, assessme
     const result=await assessments.save(source,(item,i)=>{
       try {return compile({title:"Évaluation",questions:[item]},builtins,assetsOf).questions[0];}
       catch(e){throw new Error(e.message.replace(/^Question 1 /,"Question "+(i+1)+" "));}
-    });
+    },client);
     return {...result,portail:origin+"/evaluation",statut:"Privé · à vérifier avant de lancer"};
   };
   tool("creer_evaluation_privee",
@@ -143,7 +143,7 @@ export async function serveMcp(req, env, { builtins, climate, assetsOf, assessme
   tool("historique_evaluation_privee","Liste les 20 dernières révisions du questionnaire avec leurs motifs. Pour la suite, reprendre avant.",
     {quiz,avant:revision.optional()},assessments.history,true);
   tool("restaurer_evaluation_privee","Après validation du prof, recopie une ancienne version du questionnaire dans une nouvelle révision. Conserve l’historique et les salles en cours.",
-    {...edit,cible:revision.describe("Ancienne révision à rétablir")},assessments.restore);
+    {...edit,cible:revision.describe("Ancienne révision à rétablir")},a=>assessments.restore(a,client));
   const transport = new WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
   await server.connect(transport);
   try { return await transport.handleRequest(req); }

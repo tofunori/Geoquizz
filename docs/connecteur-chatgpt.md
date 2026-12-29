@@ -1,4 +1,6 @@
-# Geoquizz dans ChatGPT
+# Geoquizz dans ChatGPT et Claude
+
+Les deux clients utilisent la même adresse, les mêmes outils et le même écran d’autorisation. Ce guide parle surtout de ChatGPT, le premier client accepté. Pour Claude, voir [Connexion depuis Claude](#connexion-depuis-claude).
 
 ## Objectif et scénario de cours
 
@@ -105,4 +107,16 @@ Le test d'interface accepte CHROMIUM_PATH. Il récupère la ressource MCP et sim
 5. Demander la liste, créer un brouillon, en modifier une question puis publier après relecture. Vérifier les liens du corrigé et du portail. Ouvrir la partie avec une équipe fictive et confirmer que les anciennes évaluations sont intactes.
 6. En cas de problème, déconnecter le plugin, révoquer ses autorisations et restaurer la version précédente du Worker hors partie active. Le retour au code antérieur masque les jeux personnels. Conserver le stockage et éviter de revenir à une version incapable de lire une salle dynamique en cours.
 
-Documentation de référence : [Connexion MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server), [OAuth OpenAI](https://developers.openai.com/plugins/build/auth), [fournisseur OAuth Cloudflare](https://github.com/cloudflare/workers-oauth-provider).
+### Connexion depuis Claude
+
+1. Dans Claude, ouvrir les réglages des connecteurs et ajouter un connecteur personnalisé avec https://quiz-carto.tofunori.workers.dev/mcp. Laisser vides l'identifiant et le secret du client.
+2. Vérifier que la page Geoquizz affiche « Relier Geoquizz à Claude » et « Retour vers claude.ai », puis saisir les identifiants du prof sur cette page seulement.
+3. Cocher **Gérer les évaluations privées** pour travailler sur les quiz notés. Claude lit alors les questions et leur corrigé. Sans cette case, les outils d'évaluation restent fermés, sauf le dépôt d'un nouveau questionnaire.
+
+Le serveur accepte seulement deux adresses exactes pour Claude, https://claude.ai/api/mcp/auth_callback et https://claude.com/api/mcp/auth_callback, la seconde étant annoncée par Anthropic comme remplaçante possible. Elles sont écrites dans oauth.js. L'historique des évaluations indique quel client a fait chaque modification. Une connexion faite avant cette version est notée ChatGPT.
+
+### Recompiler oauth.js
+
+Pour un envoi module par module, sans Wrangler, le Worker reçoit oauth.js compilé avec connector.js et leurs dépendances. Après `npm ci`, `npm run build:connecteur` écrit ce fichier dans .wrangler/oauth.js. Les autres modules partent tels quels.
+
+Documentation de référence : [authentification des connecteurs Claude](https://claude.com/docs/connectors/building/authentication), [adresses de retour de Claude](https://support.claude.com/en/articles/11503834), [Connexion MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server), [OAuth OpenAI](https://developers.openai.com/plugins/build/auth), [fournisseur OAuth Cloudflare](https://github.com/cloudflare/workers-oauth-provider).

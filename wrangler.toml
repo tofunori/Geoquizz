@@ -15,6 +15,6 @@ type = "Text"
 globs = ["**/*.txt", "**/*.html"]
 fallthrough = true
 
-# OAuth grants for the ChatGPT connector. Wrangler provisions the namespace.
+# OAuth grants for the ChatGPT and Claude connector. Wrangler provisions the namespace.
 [[kv_namespaces]]
 binding = "OAUTH_KV"
