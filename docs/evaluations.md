@@ -35,8 +35,9 @@ Utiliser uniquement une copie isolée avec le fichier d’exemple, des données 
 TEST_CLOCK=1 node tests/notes.mjs
 node tests/portail.cjs
 node tests/classe.cjs
+node tests/reseau.cjs
 node tests/securite.mjs
 TEST_UI=1 node tests/connector.mjs
 ```
 
-Le premier scénario utilise 25, 50 et 100 clients HTTP. Le troisième utilise 25 contextes Chromium pour le jeu en direct. Les performances du Wi-Fi de l’établissement restent à mesurer.
+Le premier scénario utilise 25, 50 et 100 clients HTTP. Le troisième utilise 25 contextes Chromium pour le jeu en direct. Le quatrième retient le fond de carte et perd la réponse d’entrée, comme un Wi-Fi lent ou instable. Les performances du Wi-Fi de l’établissement restent à mesurer.
