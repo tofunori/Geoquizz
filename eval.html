@@ -58,7 +58,6 @@ function gate(msg){
    <label for="sid">Ton code permanent UQTR</label><input class="inp num" id="sid" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD12345678" style="text-transform:uppercase" value="${esc(P.sid||"")}">`;
   app.innerHTML=`<div class="gate"><form class="card" id="f"><span class="tag">GEO1118 · Quiz en classe</span><h1>Geoquizz</h1>
    ${codeRow}${who}
-   <p class="hint">Seul, sans documentation.</p>
    <p class="err">${msg||""}</p><button class="btn pink" type="submit">Entrer</button></form></div>`;
   if($("#notme"))$("#notme").onclick=()=>{full=true;ME=null;try{sessionStorage.removeItem("quizMoi")}catch(e){}if(S){S.first=S.last=S.sid="";S.tok=null;keep()}gate()};
   $("#f").onsubmit=e=>{e.preventDefault();const code=$("#code").value.trim().toUpperCase(),sid=$("#sid").value.toUpperCase().replace(/[\s-]/g,""),first=$("#first").value.trim(),last=$("#last").value.trim();
