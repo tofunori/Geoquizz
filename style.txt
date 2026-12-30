@@ -239,7 +239,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .roster{display:flex;flex-direction:column;min-height:0;max-height:100%;gap:2vh}
 .roster h1{font-size:clamp(24px,4.4vh,48px)}
 .teams{min-height:0;overflow:auto;padding:4px;margin:0 -4px;gap:8px}
-.teams.compact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,.9vh,10px)}
+.teams.compact{display:grid;grid-template-columns:repeat(3,minmax(0,auto));gap:clamp(4px,.9vh,10px)}
 .chip span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .compact .chip{min-width:0;padding:.42em .7em;gap:.45em;font-size:clamp(13px,min(1.27vw,2.35vh),25px)}
 .compact .chip i{width:.8em;height:.8em}
@@ -284,7 +284,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 @media(max-width:900px){
   .host{height:auto;min-height:100%}
   .lobby{grid-template-rows:auto auto;gap:24px}
-  .teams.compact{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .teams.compact{grid-template-columns:repeat(2,minmax(0,auto))}
   .host .mid{container-type:normal;grid-template-rows:auto;flex:auto}
   .host .mid .fig,.host .mid.split .fig{width:100%}
   .host .mid.split{flex-direction:column;align-items:stretch}
