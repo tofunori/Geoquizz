@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), root=$('#app'),host=location.pathname==='/classe/prof',publicURL=location.origin+'/classe#';
 const esc=s=>String(s??'').replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[t]));
 const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();
-let invite=location.hash.slice(1),pin='',key='',data,world,overview,qc,places,screen=false,version=0,loop,cleanup,warning,mode=0,chosen='',rows=[],all=[],open=true,record={alias:'',why:'',from:null,to:null},activeMap,hasSaved=false;
+let invite=location.hash.slice(1),pin='',key='',data,world,overview,qc,places,screen=false,version=0,loop,cleanup,warning,mode=0,chosen='',rows=[],all=[],open=true,record={alias:'',why:'',program:'',vocation:'',from:null,to:null},activeMap,hasSaved=false;
 function notice(s){let e=$('#toast');e.textContent=s;e.hidden=false;clearTimeout(warning);warning=setTimeout(()=>e.hidden=true,5500)}
 function layout(html,wide=false){cleanup?.();cleanup=null;version++;clearInterval(loop);document.body.classList.toggle('show',screen);root.className=wide?'':'narrow';root.innerHTML=html;window.scrollTo(0,0)}
 async function api(op,b={}){
@@ -80,32 +80,32 @@ const hydroNames=[["Baie d’Hudson",-84.5,58.7],["Baie d’Ungava",-67.4,59.9],
 const mainCities=[['Trois-Rivières',-72.55,46.35],['Québec',-71.21,46.81],['Montréal',-73.57,45.51],['Rimouski',-68.52,48.45],['Gaspé',-64.48,48.83],['Saguenay',-71.05,48.43],['Sherbrooke',-71.89,45.4],['Rouyn-Noranda',-79.02,48.24],['Kuujjuaq',-68.4,58.1],['Chibougamau',-74.37,49.92],['Sept-Îles',-66.38,50.21],['Gatineau',-75.72,45.48],['Shawinigan',-72.75,46.56],['Drummondville',-72.49,45.88],['Victoriaville',-71.96,46.06],['Baie-Comeau',-68.15,49.22],['Matane',-67.53,48.85],['La Tuque',-72.78,47.44],['Val-d’Or',-77.79,48.1],['Sorel-Tracy',-73.12,46.04],['Joliette',-73.44,46.02],['Alma',-71.65,48.55],['Percé',-64.22,48.52],['Kuujjuarapik',-77.76,55.27],['Radisson',-77.62,53.79]];
 let namesOn=true,viewChoice='',demo=false;
 const samples=[
-['Émile',0,'Kyoto',135.77,35.01,'Je voudrais suivre les sentiers qui relient les temples dans les collines de Kyoto.'],
-['Léa',1,'Reykjavík',-21.94,64.15,'Je rêve de voir les champs de lave au lever du jour.'],
-['Félix',0,'Cusco',-71.97,-13.52,'Je veux marcher dans les Andes et découvrir les terrasses de la vallée sacrée.'],
-['Noémie',2,'Le Cap',18.42,-33.93,'J’aimerais monter sur la montagne de la Table pour voir la ville et l’océan.'],
-['Adam',3,'Dakar',-17.45,14.69,'J’aimerais découvrir la presqu’île du Cap-Vert et ses marchés.'],
-['Jade',12,'Auckland',174.76,-36.85,'J’aimerais voir les volcans qui se cachent dans la ville.'],
-['Thomas',5,'Tromsø',18.96,69.65,'Je rêve de voir des aurores boréales au-dessus des fjords.'],
-['Sarah',13,'Marrakech',-7.98,31.63,'J’aimerais partir de la médina pour aller marcher dans le Haut Atlas.'],
-['Hugo',0,'Vancouver',-123.12,49.28,'Je voudrais passer de la mer aux montagnes à vélo en une journée.'],
-['Ariane',14,'Hanoï',105.85,21.03,'Je veux découvrir les paysages du delta du fleuve Rouge.'],
-['Olivier',6,'Buenos Aires',-58.38,-34.6,'Je rêve de danser le tango dans le quartier de San Telmo.'],
-['Inès',2,'Lisbonne',-9.14,38.72,'J’aimerais me perdre dans les ruelles en pente de l’Alfama.'],
-['Rémi',18,'Oulan-Bator',106.92,47.92,'Je veux partir à cheval dans les steppes de Mongolie.'],
-['Zoé',17,'Sydney',151.21,-33.87,'Je voudrais parcourir à pied les falaises du littoral.'],
-['Malik',20,'Stone Town',39.19,-6.16,'J’aimerais comprendre comment le commerce maritime a façonné Zanzibar.'],
-['Camille',11,'Ushuaïa',-68.3,-54.81,'Je voudrais naviguer sur le canal Beagle et observer les oiseaux marins.'],
-['Anaïs',0,'La Paz',-68.15,-16.5,'Je rêve de traverser la ville en téléphérique.'],
-['Raphaël',4,'Honolulu',-157.86,21.31,'Je veux voir les crêtes volcaniques qui dominent le Pacifique.'],
-['Alice',12,'Le Caire',31.24,30.04,'J’aimerais comprendre comment la ville s’organise autour du Nil.'],
-['Éva',21,'Singapour',103.85,1.29,'Je voudrais découvrir comment on fait de la place aux arbres dans une ville dense.'],
-['Louis',19,'Nuuk',-51.72,64.18,'Je rêve d’explorer un fjord du Groenland en kayak.'],
-['Sofia',1,'La Havane',-82.36,23.11,'Je voudrais longer le Malecón à la tombée du jour.'],
-['Gabriel',0,'Banff',-115.57,51.18,'J’aimerais photographier les lacs glaciaires des Rocheuses.'],
-['Maëlle',6,'Istanbul',28.98,41.01,'Je veux traverser le Bosphore en bateau pour changer de continent.'],
-['Arthur',3,'Katmandou',85.32,27.72,'J’aimerais voir les sommets de l’Himalaya depuis les sentiers du Népal.']
-].map(([alias,index,name,x,y,why],i)=>{let [city,lon,lat]=mainCities[index];return {id:'demo-'+i,record:{alias,from:{name:city,x:lon,y:lat},to:{name,x,y},why}}});
+['Émile',0,'Kyoto',135.77,35.01,'Je voudrais suivre les sentiers qui relient les temples dans les collines de Kyoto.','J’ai eu une prof d’histoire passionnante et je veux donner ce goût à mon tour.'],
+['Léa',1,'Reykjavík',-21.94,64.15,'Je rêve de voir les champs de lave au lever du jour.','J’aime raconter le passé avec des cartes et des photos d’époque.'],
+['Félix',0,'Cusco',-71.97,-13.52,'Je veux marcher dans les Andes et découvrir les terrasses de la vallée sacrée.','Je veux aider les jeunes à comprendre l’actualité du monde.'],
+['Noémie',2,'Le Cap',18.42,-33.93,'J’aimerais monter sur la montagne de la Table pour voir la ville et l’océan.','Le contact avec les ados me donne de l’énergie.'],
+['Adam',3,'Dakar',-17.45,14.69,'J’aimerais découvrir la presqu’île du Cap-Vert et ses marchés.','J’aimerais sortir les élèves de la classe pour lire le paysage sur le terrain.'],
+['Jade',12,'Auckland',174.76,-36.85,'J’aimerais voir les volcans qui se cachent dans la ville.','Je veux montrer que l’histoire se discute, preuves à l’appui.'],
+['Thomas',5,'Tromsø',18.96,69.65,'Je rêve de voir des aurores boréales au-dessus des fjords.','J’ai animé dans un camp de jour et j’ai compris que j’aimais expliquer.'],
+['Sarah',13,'Marrakech',-7.98,31.63,'J’aimerais partir de la médina pour aller marcher dans le Haut Atlas.','Je voudrais former des citoyens curieux et critiques.'],
+['Hugo',0,'Vancouver',-123.12,49.28,'Je voudrais passer de la mer aux montagnes à vélo en une journée.','Les cartes me fascinent depuis l’enfance et je veux partager cette passion.'],
+['Ariane',14,'Hanoï',105.85,21.03,'Je veux découvrir les paysages du delta du fleuve Rouge.','Je veux faire une place à toutes les histoires, y compris celles qu’on raconte moins.'],
+['Olivier',6,'Buenos Aires',-58.38,-34.6,'Je rêve de danser le tango dans le quartier de San Telmo.','J’aime voir le moment où un élève comprend enfin.'],
+['Inès',2,'Lisbonne',-9.14,38.72,'J’aimerais me perdre dans les ruelles en pente de l’Alfama.','Je veux relier les enjeux climatiques à ce que les élèves vivent chez eux.'],
+['Rémi',18,'Oulan-Bator',106.92,47.92,'Je veux partir à cheval dans les steppes de Mongolie.','L’enseignement me permet d’apprendre toute ma vie.'],
+['Zoé',17,'Sydney',151.21,-33.87,'Je voudrais parcourir à pied les falaises du littoral.','Je veux utiliser les jeux et les simulations pour faire vivre l’histoire.'],
+['Malik',20,'Stone Town',39.19,-6.16,'J’aimerais comprendre comment le commerce maritime a façonné Zanzibar.','J’aimerais enseigner dans ma région et y rester.'],
+['Camille',11,'Ushuaïa',-68.3,-54.81,'Je voudrais naviguer sur le canal Beagle et observer les oiseaux marins.','Je veux que les élèves sachent d’où viennent les frontières d’aujourd’hui.'],
+['Anaïs',0,'La Paz',-68.15,-16.5,'Je rêve de traverser la ville en téléphérique.','J’aime autant la géographie que l’histoire et je ne voulais pas choisir.'],
+['Raphaël',4,'Honolulu',-157.86,21.31,'Je veux voir les crêtes volcaniques qui dominent le Pacifique.','Je veux être l’adulte de confiance que j’ai eu à l’école.'],
+['Alice',12,'Le Caire',31.24,30.04,'J’aimerais comprendre comment la ville s’organise autour du Nil.','Je voudrais faire parler les archives et les objets en classe.'],
+['Éva',21,'Singapour',103.85,1.29,'Je voudrais découvrir comment on fait de la place aux arbres dans une ville dense.','Je veux donner aux élèves le goût de voyager, même sans partir.'],
+['Louis',19,'Nuuk',-51.72,64.18,'Je rêve d’explorer un fjord du Groenland en kayak.','J’aime débattre et je veux apprendre aux jeunes à le faire avec respect.'],
+['Sofia',1,'La Havane',-82.36,23.11,'Je voudrais longer le Malecón à la tombée du jour.','Je veux expliquer comment les villes se transforment.'],
+['Gabriel',0,'Banff',-115.57,51.18,'J’aimerais photographier les lacs glaciaires des Rocheuses.','J’ai fait du tutorat au cégep et ça m’a convaincu de continuer.'],
+['Maëlle',6,'Istanbul',28.98,41.01,'Je veux traverser le Bosphore en bateau pour changer de continent.','Je veux aider les élèves à lire une carte avec un œil critique.'],
+['Arthur',3,'Katmandou',85.32,27.72,'J’aimerais voir les sommets de l’Himalaya depuis les sentiers du Népal.','Je crois que comprendre le passé aide à choisir l’avenir.']
+].map(([alias,index,name,x,y,why,vocation],i)=>{let [city,lon,lat]=mainCities[index];return {id:'demo-'+i,record:{alias,from:{name:city,x:lon,y:lat},to:{name,x,y},why,vocation,program:i%6===4?'Enseignement en adaptation scolaire':'Enseignement au secondaire'}}});
 let classStyle='relief',baseRequest,basemaps;
 function menu(id,label){
  return '<label class="style-choice">Fond <select id="'+id+'" aria-label="Fond de carte '+label+'"><option value="relief">Relief</option><option value="sat">Satellite</option><option value="osm">OpenStreetMap</option><option value="admin">Régions</option><option value="water">Hydrographie</option><option value="outline">Contours</option></select></label>'
@@ -878,7 +878,7 @@ function student(){
   <button type="button" class="link" id="refs-${k}" aria-pressed="false" hidden>Afficher les noms</button></div>
  </section>`;
  layout(`<div class="entry">
- <div class="eyebrow">Séance 1 · 2 min · Facultatif et non noté</div>
+ <div class="eyebrow">Séance 1 · 3 min · Facultatif et non noté</div>
  <h1>Portrait géographique de notre classe</h1>
  <p class="pin-tip">Place un point sur chaque carte. Touche un autre endroit pour le déplacer. Évite les adresses précises.</p>
  <form id="journey">
@@ -888,9 +888,13 @@ function student(){
   <input id="alias" required maxlength="23" autocomplete="off" placeholder="Ex. Camille" value="${esc(record.alias)}"></div>
   <div><label for="why">En une phrase, explique ce qui t’attire <span style="white-space:nowrap">là-bas.</span></label>
   <textarea id="why" required rows="2" maxlength="170" placeholder="J’aimerais y aller pour…">${esc(record.why)}</textarea></div>
+  <div><label for="program">Ton programme d’études</label>
+  <input id="program" required maxlength="80" autocomplete="off" placeholder="Ex. Enseignement au secondaire" value="${esc(record.program)}"></div>
+  <div><label for="vocation">Qu’est-ce qui te motive à étudier l’enseignement au secondaire, option <span style="white-space:nowrap">géo-histoire ?</span></label>
+  <textarea id="vocation" required rows="2" maxlength="200" placeholder="Ce qui me motive, c’est…">${esc(record.vocation)}</textarea></div>
  </div>
  <label class="check"><input type="checkbox" id="agree" required ${record.agree?'checked':''}>J’accepte la projection de ma réponse en classe et le partage des résultats par région ou pays avec le groupe.</label>
- <details class="privacy"><summary>Confidentialité</summary><p>Choisis une ville ou une région, sans adresse précise. Après l’envoi, les participants voient les totaux par région du Québec ou par pays. Les origines et les destinations sont comptées séparément. Seul ton enseignant voit les réponses individuelles du groupe et peut projeter ton prénom ou pseudo, tes deux points et ta phrase en classe. Les coordonnées sont arrondies au dixième de degré. La carte interactive utilise MapLibre via jsDelivr. Si tu choisis Satellite ou OpenStreetMap, ton navigateur demande les images de la zone affichée à EOX. Pour les fonds Contours, Régions, Pays et Hydrographie, il demande les données de la zone affichée à OpenFreeMap. Tes réponses restent dans Geoquizz. Les réponses en ligne seront supprimées à la fin d’avril 2027.</p></details>
+ <details class="privacy"><summary>Confidentialité</summary><p>Choisis une ville ou une région, sans adresse précise. Après l’envoi, les participants voient les totaux par région du Québec ou par pays. Les origines et les destinations sont comptées séparément. Seul ton enseignant voit les réponses individuelles du groupe et peut projeter ton prénom ou pseudo, tes deux points, ton programme d’études et tes deux phrases en classe. Les coordonnées sont arrondies au dixième de degré. La carte interactive utilise MapLibre via jsDelivr. Si tu choisis Satellite ou OpenStreetMap, ton navigateur demande les images de la zone affichée à EOX. Pour les fonds Contours, Régions, Pays et Hydrographie, il demande les données de la zone affichée à OpenFreeMap. Tes réponses restent dans Geoquizz. Les réponses en ligne seront supprimées à la fin d’avril 2027.</p></details>
  <div class="entry-actions"><button id="send" class="go">${hasSaved?'Mettre à jour ma réponse':'Envoyer ma réponse'}</button>${hasSaved?'<button type="button" class="link" id="cancelEdit">Annuler</button>':''}</div>
  </form></div>`,true);
  const form=$('#journey'),area=$('#area');
@@ -954,10 +958,12 @@ function student(){
    const box=$('#map-'+k);box.scrollIntoView({block:'center'});box.querySelector('canvas,svg')?.focus({preventScroll:true});
    return notice(k==='from'?'Place ton point d’origine sur la première carte.':'Place ta destination sur la deuxième carte.')
   }
-  const alias=$('#alias').value.trim(),why=$('#why').value.trim();
+  const alias=$('#alias').value.trim(),why=$('#why').value.trim(),program=$('#program').value.trim(),vocation=$('#vocation').value.trim();
   if(!alias){$('#alias').focus();return notice('Indique ton prénom ou un pseudonyme.')}
   if(!why){$('#why').focus();return notice('Ajoute une courte phrase.')}
-  const next={alias,why,agree:$('#agree').checked};
+  if(!program){$('#program').focus();return notice('Indique ton programme d’études.')}
+  if(!vocation){$('#vocation').focus();return notice('Explique ta motivation en une courte phrase.')}
+  const next={alias,why,program,vocation,agree:$('#agree').checked};
   for(const k of fields){
    const p=draft[k];next[k]={name:p.name,x:+p.x.toFixed(1),y:+p.y.toFixed(1)}
   }
@@ -969,10 +975,10 @@ function student(){
  }
 }
 function done(){
- layout('<div class="results-head">'+head+'</div><section id="portrait" aria-label="Résultats du groupe"></section>'+'<section class="panel"><div class="eyebrow">Ta réponse</div><h2>Merci, '+esc(record.alias)+' !</h2><p>'+esc(record.from.name)+' → '+esc(record.to.name)+'</p><p>'+esc(record.why)+'</p><p class="muted">Pour revenir à ta réponse, ouvre le lien du cours sur ce navigateur.</p><div class="row">'+(open?'<button id="edit">Modifier</button>':'')+'<button class="link" id="remove">Retirer ma réponse</button></div></section>');
+ layout('<div class="results-head">'+head+'</div><section id="portrait" aria-label="Résultats du groupe"></section>'+'<section class="panel"><div class="eyebrow">Ta réponse</div><h2>Merci, '+esc(record.alias)+' !</h2><p>'+esc(record.from.name)+' → '+esc(record.to.name)+'</p><p>'+esc(record.why)+'</p>'+(record.vocation?'<p><strong>'+esc(record.program)+'</strong><br>'+esc(record.vocation)+'</p>':open?'<p><strong>Deux questions se sont ajoutées : ton programme d’études et ta motivation à enseigner.</strong></p>':'')+'<p class="muted">Pour revenir à ta réponse, ouvre le lien du cours sur ce navigateur.</p><div class="row">'+(open?'<button id="edit">'+(record.vocation?'Modifier':'Compléter ma réponse')+'</button>':'')+'<button class="link" id="remove">Retirer ma réponse</button></div></section>');
  groupResults($('#portrait'));
  if(open)$('#edit').onclick=()=>{student()};
- $('#remove').onclick=async()=>{if(!confirm('Retirer ta réponse de la carte de la classe ?'))return;try{await api('withdraw');record={alias:'',why:'',from:null,to:null};hasSaved=false;student();notice('Ta réponse a été retirée.')}catch(e){notice(e.message)}}
+ $('#remove').onclick=async()=>{if(!confirm('Retirer ta réponse de la carte de la classe ?'))return;try{await api('withdraw');record={alias:'',why:'',program:'',vocation:'',from:null,to:null};hasSaved=false;student();notice('Ta réponse a été retirée.')}catch(e){notice(e.message)}}
 }
 async function participate(){
  if(!/^[a-zA-Z0-9_-]{20,64}$/.test(invite)){layout(head+'<p>Utilise le lien complet de ton enseignant ou scanne le code QR du cours.</p>');return}
@@ -991,7 +997,7 @@ async function dashboard(){
  try{count=await api('count')}catch(e){return login(e.message)}
  if(!window.qrcode)throw Error('Chargement de la carte interrompu. Recharge la page.');
  invite=count.invite;open=count.open;
- layout(head+'<p>Activité de présentation · Séance 1 · Accès prof</p><div class="dash"><section class="panel"><p class="eyebrow">Participation</p><div class="big" id="count">'+count.count+'</div><p id="status"></p><div class="row"><button id="present" class="go">Présenter la carte</button><button id="review" class="minor">Modérer</button><button class="minor" id="demo">Démo · 25 réponses fictives</button></div><div class="space"><button class="link" id="close"></button></div><button class="minor" id="export">Enregistrer les points · GeoJSON</button><p class="muted foot">Export privé avec prénoms ou pseudonymes et motivations. Données en ligne conservées jusqu’au 30 avril 2027 inclus.</p></section><section class="panel"><div class="eyebrow">Lien pour le groupe</div><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><button id="copy">Copier le lien</button><p class="muted foot">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, appuie sur la flèche droite pour avancer et sur R pour recommencer.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
+ layout(head+'<p>Activité de présentation · Séance 1 · Accès prof</p><div class="dash"><section class="panel"><p class="eyebrow">Participation</p><div class="big" id="count">'+count.count+'</div><p id="status"></p><div class="row"><button id="present" class="go">Présenter la carte</button><button id="review" class="minor">Modérer</button><button class="minor" id="demo">Démo · 25 réponses fictives</button></div><div class="space"><button class="link" id="close"></button></div><button class="minor" id="export">Enregistrer les points · GeoJSON</button><p class="muted foot">Export privé avec prénoms ou pseudonymes, programmes d’études et motivations. Données en ligne conservées jusqu’au 30 avril 2027 inclus.</p></section><section class="panel"><div class="eyebrow">Lien pour le groupe</div><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><button id="copy">Copier le lien</button><p class="muted foot">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, appuie sur la flèche droite pour avancer et sur R pour recommencer.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
  try{sessionStorage.setItem('quizPin',pin)}catch{}
  $('#logout').onclick=()=>{pin='';try{sessionStorage.removeItem('quizPin')}catch{}login()};
  const sync=o=>{open=o.open;$('#count').textContent=o.count;$('#status').textContent=open?'Collecte ouverte · actualisation automatique':'Collecte fermée';$('#close').textContent=open?'Fermer la collecte':'Rouvrir la collecte'};
@@ -1000,14 +1006,14 @@ async function dashboard(){
  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(publicURL+invite);$('#copy').textContent='Lien copié'}catch{$('#url').select()}};
  $('#demo').onclick=()=>{history.replaceState(null,'','#demo');present(true).catch(e=>notice(e.message))};$('#review').onclick=()=>moderate().catch(e=>notice(e.message));
  $('#export').onclick=async()=>{try{
-  const {rows}=await api('read');const features=rows.filter(a=>!a.hidden).flatMap(({id,record:r})=>['from','to'].map(field=>({type:'Feature',properties:{id,nom:r.alias,lieu:r[field].name,role:field==='from'?'origine':'destination',motivation:r.why},geometry:{type:'Point',coordinates:[r[field].x,r[field].y]}})));
+  const {rows}=await api('read');const features=rows.filter(a=>!a.hidden).flatMap(({id,record:r})=>['from','to'].map(field=>({type:'Feature',properties:{id,nom:r.alias,lieu:r[field].name,role:field==='from'?'origine':'destination',motivation:r.why,programme:r.program||'',enseigner:r.vocation||''},geometry:{type:'Point',coordinates:[r[field].x,r[field].y]}})));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection',features})],{type:'application/geo+json'}));a.download='GEO1118-carte-classe.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }catch(e){notice(e.message)}};
  $('#present').onclick=()=>present().catch(e=>notice(e.message))
 }
 async function moderate(){
  let {rows}=await api('read'),dlg=$('#moderation');
- dlg.innerHTML='<div class="line"><h2>Réponses</h2><button id="finish">Terminé</button></div>'+(rows.length?'':'<p>Aucune réponse pour le moment.</p>')+rows.map(({record:r,hidden},i)=>'<article><div class="line"><strong>'+esc(r.alias)+'</strong><button class="minor" data-index="'+i+'">'+(hidden?'Réafficher':'Masquer')+'</button></div>'+esc(r.from.name)+' → '+esc(r.to.name)+'<br>'+esc(r.why)+'</article>').join('');
+ dlg.innerHTML='<div class="line"><h2>Réponses</h2><button id="finish">Terminé</button></div>'+(rows.length?'':'<p>Aucune réponse pour le moment.</p>')+rows.map(({record:r,hidden},i)=>'<article><div class="line"><strong>'+esc(r.alias)+'</strong><button class="minor" data-index="'+i+'">'+(hidden?'Réafficher':'Masquer')+'</button></div>'+esc(r.from.name)+' → '+esc(r.to.name)+'<br>'+esc(r.why)+(r.vocation?'<br><strong>'+esc(r.program)+'</strong> · '+esc(r.vocation):'')+'</article>').join('');
  if(!dlg.open)dlg.showModal();$('#finish').onclick=()=>dlg.close();
  dlg.querySelectorAll('button[data-index]').forEach(b=>b.onclick=async()=>{let a=rows[+b.dataset.index];try{await api(a.hidden?'show':'hide',{id:a.id});await moderate()}catch(e){notice(e.message)}})
 }
@@ -1015,21 +1021,32 @@ function mapView(){if(mode===1&&viewChoice)return viewChoice;if(mode!==1||!rows.
 function pick(id){if(!id||id===chosen){chosen='';if(mode===4)mode=3;updateView(false);return}chosen=id;if(mode===3)mode=4;updateView(false,true)}
 function updateView(redraw,trace=false){
  let a=rows.find(t=>t.id===chosen);if(!a)chosen='';const {centre,cut}=framing();if(mode===2)relief(framing(3).centre).catch(()=>{});
- const heading=['Portrait géographique de notre classe','Nos lieux d’origine','Nos destinations de rêve','De nos origines à nos destinations','Les motivations'][mode];
- $('#title').textContent=heading;$('#step').textContent=mode+' / 4';$('#replay').hidden=mode<3||!rows.length;$('#together').hidden=mode!==4;$('#replay').textContent=mode===4?'Rejouer le trajet':'Rejouer les trajets';
- $('#start').textContent='↺ Recommencer';$('#view').hidden=mode!==1;$('#view').value=mapView();$('#names').hidden=!mode;$('#names').textContent=namesOn?'Masquer les noms':'Afficher les noms';$('#names').title='Afficher ou masquer les noms géographiques';$('#names').setAttribute('aria-pressed',String(namesOn));$('#prof-menus').hidden=!mode;$('#projection').textContent=mapView()==='monde'?'Equal Earth'+(centre?' centrée à '+-centre+'° O':'')+' · superficies conservées':'Québec Lambert · EPSG:32198';$('.ctrl .tools').hidden=!mode;
- $('#prev').disabled=mode===(demo?1:0);$('#advance').disabled=mode===4;
- $('#advance').textContent=['Dévoiler les origines →','Voir les destinations →','Relier les lieux →','Lire les motivations →','Fin'][mode];
+ const heading=['Portrait géographique de notre classe','Nos lieux d’origine','Nos destinations de rêve','De nos origines à nos destinations','Pourquoi ces destinations','Pourquoi enseigner la géographie et l’histoire'][mode];
+ $('#title').textContent=heading;$('#step').textContent=mode+' / 5';$('#replay').hidden=mode<3||mode===5||!rows.length;$('#together').hidden=mode!==4&&!(mode===5&&a);$('#together').textContent=mode===5?'Toutes les réponses':'Tous les trajets';$('#replay').textContent=mode===4?'Rejouer le trajet':'Rejouer les trajets';
+ $('#start').textContent='↺ Recommencer';$('#view').hidden=mode!==1;$('#view').value=mapView();$('#names').hidden=!mode||mode===5;$('#names').textContent=namesOn?'Masquer les noms':'Afficher les noms';$('#names').title='Afficher ou masquer les noms géographiques';$('#names').setAttribute('aria-pressed',String(namesOn));$('#prof-menus').hidden=!mode||mode===5;$('#projection').textContent=mapView()==='monde'?'Equal Earth'+(centre?' centrée à '+-centre+'° O':'')+' · superficies conservées':'Québec Lambert · EPSG:32198';$('.ctrl .tools').hidden=!mode||mode===5;
+ $('#prev').disabled=mode===(demo?1:0);$('#advance').disabled=mode===5;
+ $('#advance').textContent=['Dévoiler les origines →','Voir les destinations →','Relier les lieux →','Voir pourquoi →','Pourquoi enseigner →','Fin'][mode];
  $('#select').classList.toggle('hide',!mode||!rows.length);
- $('#select').innerHTML='<option value="">'+(mode===4?'Tous les trajets':'Choisir un prénom')+'</option>'+rows.map(({record:r,id},i)=>'<option value="'+esc(id)+'">'+esc(r.alias)+' · '+(i+1)+'</option>').join('');
+ $('#select').innerHTML='<option value="">'+(mode===4?'Tous les trajets':mode===5?'Toutes les réponses':'Choisir un prénom')+'</option>'+rows.map(({record:r,id},i)=>mode===5&&!r.vocation?'':'<option value="'+esc(id)+'">'+esc(r.alias)+' · '+(i+1)+'</option>').join('');
  $('#select').value=chosen;
- const info=$('#info');info.textContent='';
+ const info=$('#info');info.textContent='';$('#screen').classList.toggle('vows',mode===5);
+ if(mode===5){vows(a);return}
  if(a&&mode){
   const lead=document.createElement('strong');lead.textContent=a.record.alias+' · '+(mode===1?a.record.from.name:mode===2?a.record.to.name:a.record.from.name+' → '+a.record.to.name);info.append(lead);if(mode===4)info.append('　« '+a.record.why+' »')
- }else info.textContent=mode===0?'':!rows.length?'En attente des réponses…':mode===3?'Clique sur un prénom pour découvrir sa motivation.'+(cut?' Une ligne coupée au bord continue de l’autre côté.':''):mode===4?'Choisis un prénom.':'';
+ }else info.textContent=mode===0?'':!rows.length?'En attente des réponses…':mode===3?'Clique sur un prénom pour savoir ce qui attire cette personne là-bas.'+(cut?' Une ligne coupée au bord continue de l’autre côté.':''):mode===4?'Choisis un prénom.':'';
  if(mode===2&&!a&&rows.length)info.textContent='Choisis un prénom pour découvrir sa destination.';if(mode===1&&!a&&rows.length)info.textContent='Choisis un prénom pour situer son lieu d’origine.';$('#info').style.visibility=mode?'visible':'hidden';
  if(!mode){$('#screen').removeAttribute('aria-busy');$('#screen').innerHTML='<div style="width:100%;height:100%;display:grid;place-items:center;background:#f3f6f8;text-align:center"><div><div style="max-width:min(42vh,62vw);margin:auto">'+qr()+'</div><h2>Participer à la carte</h2><p>GEO1118 · Séance 1</p></div></div>';$('#screen img').style.cssText='width:100%;height:auto';activeMap=null;return}
  const view=mapView();if(redraw||!activeMap||activeMap.view!==view||activeMap.centre!==(view==='monde'?centre:0)||(mode===1&&!viewChoice&&activeMap.lastCount!==rows.length))activeMap=chart($('#screen'),view,null,$('#prof-style'));else activeMap.refresh(trace)
+}
+// Étape 5 : programme d’études et motivation. Les réponses de l’ancien formulaire n’en ont pas.
+function vows(a){
+ const box=$('#screen'),top=box.scrollTop,list=rows.filter(r=>r.record.vocation),missing=rows.length-list.length;
+ activeMap=null;box.removeAttribute('aria-busy');$('#info').style.visibility='visible';
+ const card=({id,record:r})=>'<button type="button" data-id="'+esc(id)+'"><strong>'+esc(r.alias)+'</strong><small>'+esc(r.program)+'</small><span>'+esc(r.vocation)+'</span></button>';
+ box.innerHTML='<div class="vow-list'+(a?.record.vocation?' one':'')+'">'+(a?.record.vocation?[a]:list).map(card).join('')+'</div>';
+ if(!a)box.scrollTop=top;
+ box.querySelectorAll('button').forEach(b=>b.onclick=()=>pick(b.dataset.id));
+ $('#info').textContent=!list.length?'En attente des réponses…':(a?'':'Clique sur une réponse pour l’agrandir.')+(missing&&!a?' Sans réponse à cette question : '+missing+'.':'')
 }
 async function present(simulate=false){
  await geography();demo=simulate;namesOn=true;viewChoice='';screen=true;mode=demo?(Number(new URLSearchParams(location.search).get('etape'))===3?3:1):0;chosen='';all=[];rows=[];
@@ -1045,7 +1062,7 @@ async function present(simulate=false){
   }catch(e){if(gen!==version)return;if(e.code===403)return login();$('#number').textContent='Reconnexion…';if(force)notice('Vérifie la connexion Internet.')}
  }
  async function go(n){
-  if(busy||n===mode||n<(demo?1:0)||n>4)return;
+  if(busy||n===mode||n<(demo?1:0)||n>5)return;
   busy=true;mode=n;chosen='';if(!mode||mode===1){rows=[];viewChoice='';if(!mode)updateView(true)}
   await refresh(true);busy=false
  }
@@ -1054,7 +1071,7 @@ async function present(simulate=false){
  $('#start').onclick=()=>{viewChoice='';chosen='';namesOn=true;if(demo&&mode===1)updateView(true);else go(demo?1:0)};$('#prev').onclick=()=>go(mode-1);$('#advance').onclick=()=>go(mode+1);$('#select').onchange=e=>pick(e.target.value);
  $('#exit').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();demo=false;history.replaceState(null,'',location.pathname);if(pin)await dashboard();else login()};
  $('#fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Utilise le mode plein écran de ton navigateur.')}};
- bindZoom();let onkey=e=>{if(e.key==='Escape'&&mode===4){pick('');return}if(e.target.closest('select')||e.repeat)return;if(e.key==='ArrowRight')go(mode+1);if(e.key==='ArrowLeft')go(mode-1);if(e.key.toLowerCase()==='r')$('#start').click()};
+ bindZoom();let onkey=e=>{if(e.key==='Escape'&&(mode===4||mode===5&&chosen)){pick('');return}if(e.target.closest('select')||e.repeat)return;if(e.key==='ArrowRight')go(mode+1);if(e.key==='ArrowLeft')go(mode-1);if(e.key.toLowerCase()==='r')$('#start').click()};
  let onsize=()=>{if(screen&&gen===version)updateView(true)};
  document.addEventListener('keydown',onkey);window.addEventListener('resize',onsize);cleanup=()=>{document.removeEventListener('keydown',onkey);window.removeEventListener('resize',onsize)};
  if(!demo)updateView(true);await refresh(true);if(!demo&&gen===version)loop=setInterval(()=>{if(!busy&&!document.hidden)refresh()},4500)

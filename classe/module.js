@@ -60,9 +60,11 @@ export async function classPage(req,env,refuse,invite){
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(b.key));
   data.identifier=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
   if(op==='save'){
-   const alias=text(b.alias,23),why=text(b.why,170),from=place(b.from),to=place(b.to);
-   if(!alias||!why||!from||!to||b.agree!==true)return fail('Vérifie les lieux, le prénom ou pseudonyme, la motivation et le consentement.');
-   data.record={alias,why,from,to};
+   const alias=text(b.alias,23),why=text(b.why,170),program=text(b.program,80),vocation=text(b.vocation,200),from=place(b.from),to=place(b.to);
+   if(!alias||!why||!from||!to||b.agree!==true)return fail('Vérifie les lieux, le prénom ou pseudonyme, ta phrase sur la destination et le consentement.');
+   // Une page ouverte avant l’ajout de ces deux questions ne les envoie pas.
+   if(!program||!vocation)return fail('Indique ton programme d’études et ta motivation. Si ces questions n’apparaissent pas, recharge la page.');
+   data.record={alias,why,program,vocation,from,to};
    // Only region codes and indices in the fixed world atlas v1 are shared.
    if(b.groupV1===true){
     if(!['from','to'].every(k=>Number.isInteger(b.zones?.[k])&&b.zones[k]>=-17&&b.zones[k]<=241))return fail('Zone géographique invalide.');

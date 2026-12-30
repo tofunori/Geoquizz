@@ -66,6 +66,7 @@ main:has(.entry){max-width:1380px;width:min(94%,1380px);padding:20px 0 24px}
 .pin-status .placed{color:var(--ink);font-weight:600}
 .pin-status .placed:before{content:'';display:inline-block;background:var(--accent);width:9px;height:9px;border-radius:100%;margin-right:7px}
 .answers{display:grid;grid-template-columns:minmax(200px,1fr) 2fr;gap:24px;border-top:1px solid var(--line);margin-top:6px}
+.answers{row-gap:4px}
 .answers label{margin:12px 0 6px;font-size:17px}
 .entry input:not([type=checkbox]),.entry textarea{padding:10px 12px}
 .entry textarea{display:block;resize:vertical;height:68px}
@@ -171,3 +172,15 @@ header small{white-space:nowrap}
  .pin-menus{flex-wrap:nowrap}.pin-menus>select,.pin-menus .style-choice{flex:1;min-width:0}.style-choice select{flex:1;min-width:0;width:0}
  .style-choice select,.pin-top select{font-size:13.5px;padding:7px 2px}
 }
+
+/* Étape 5 : une carte par personne, puis une seule réponse agrandie. */
+.show .screen.vows{overflow:auto;background:var(--wash);cursor:auto}
+.vow-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;padding:12px}
+.show .vow-list button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:20px;font-weight:400;line-height:1.3;overflow-wrap:anywhere;min-width:0}
+.vow-list strong{font:700 1.2em/1.15 var(--display);color:var(--accent)}
+.vow-list small{font-size:1em;font-weight:600;color:var(--muted)}
+.show .vow-list button:hover:not(:disabled){background:#fff;color:var(--ink);border-color:var(--ink)}
+.vow-list.one{min-height:100%;grid-template-columns:minmax(0,1100px);justify-content:center;align-content:center}
+.show .vow-list.one button{font-size:clamp(24px,2.7vw,52px);padding:1em 1.2em;gap:.35em}
+.vow-list.one small{font-size:.62em}
+@media(max-width:650px){.show .vow-list button{font-size:17px}.show .vow-list.one button{font-size:23px}}
