@@ -159,7 +159,7 @@ function stage(){
  <div class="tools">${!dual&&count>1?btn('other','Comparer'):''}${btn('full',document.fullscreenElement?'Quitter le plein écran':'Plein écran')}</div></div>
  <div class="panes ${dual?'dual':''}">${rows.map(r=>`<div class="pane"><h2>${esc(r.title)} · ${r.year}</h2><small>${dual?'Équipe '+r.team+' · ':''}${esc(r.author)} · ${link(source(r.id),'David Rumsey ↗')}</small>
  <div class="viewport" tabindex="0" aria-label="Carte de l’équipe ${r.team}. Utilise les boutons pour zoomer."><img alt="${esc(r.title)}" draggable="false" src="${urlImg(r.id,640)}" data-large="${urlImg(r.id,2400)}">
- <div class="zoom">${btn('minus','−','','aria-label="Réduire"')}${btn('plus','+','','aria-label="Agrandir"')}${btn('reset','Recentrer')}</div></div></div>`).join('')}</div>
+ <div class="zoom">${btn('plus','+','','aria-label="Agrandir"')}${btn('minus','−','','aria-label="Réduire"')}${btn('reset','↺','','aria-label="Recentrer la carte" title="Recentrer"')}</div></div></div>`).join('')}</div>
  ${dual?`<div class="foot"><b>Que révèle une carte que l’autre laisse de côté ?</b>${btn('swap','Permuter')}</div>`:
  `<div id="answer" hidden class="answer"></div><div class="foot"><div class="row">${btn('prev','← Précédente','',count<2?'disabled':'')}${btn('next','Suivante →','',count<2?'disabled':'')}</div><div class="row">${btn('hideAnswers','Masquer','','hidden')}${btn('reveal','Révéler la réponse 1 / 5','primary')}</div></div>`}</div>`;
  document.querySelectorAll('.viewport').forEach(zoom);window.scrollTo(0,0)

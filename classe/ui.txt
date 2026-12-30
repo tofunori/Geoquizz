@@ -10,7 +10,7 @@ async function api(op,b={}){
  if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Service indisponible. Réessaie dans un instant.');
  const a=await r.json();if(!r.ok)throw Object.assign(Error(a.error),{code:r.status});return a
 }
-const head='<div class="eyebrow">GEO1118　 /　 Séance 1</div><h1>Portrait géographique de notre classe</h1>';
+const head='<div class="eyebrow">Séance 1 · Activité de présentation</div><h1>Portrait géographique de notre classe</h1>';
 const qr=()=>{const a=qrcode(0,'M');a.addData(publicURL+invite);a.make();return a.createImgTag(6,24,'Code QR de participation')};
 async function geography(){
  if(places)return;
@@ -356,11 +356,11 @@ function chart(box,view,onPick,styleSelect){
    }
   }
   if(!worldMap){
-   let limit=W<500?76:115,km=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n*ppk<limit).pop()||1,wide=km*ppk;
-   refsLayer.append('rect').attr('x',8).attr('y',H-41).attr('width',Math.max(66,wide+18)).attr('height',35).attr('fill','#fff').attr('opacity',.9).attr('rx',3);
+   let fs=onPick?13:Math.max(13,Math.min(20,Math.round(W/92))),limit=W<500?76:fs*8.8,km=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n*ppk<limit).pop()||1,wide=km*ppk;
+   refsLayer.append('rect').attr('x',8).attr('y',H-28-fs).attr('width',Math.max(fs*5,wide+18)).attr('height',22+fs).attr('fill','#fff').attr('opacity',.9).attr('rx',3);
    refsLayer.append('path').attr('d','M17 '+(H-20)+'v5h'+wide+'v-5').attr('stroke','#153d43').attr('stroke-width',2).attr('fill','none');
-   refsLayer.append('text').attr('font-size',13).attr('x',17).attr('y',H-24).text(km+' km');
-   used.push({l:0,t:H-45,w:Math.max(81,wide+32),h:45});
+   refsLayer.append('text').attr('font-size',fs).attr('x',17).attr('y',H-24).text(km+' km');
+   used.push({l:0,t:H-32-fs,w:Math.max(fs*6,wide+32),h:32+fs});
   }
   if(onPick?box.dataset.names!=='yes':!namesOn)return;
   if(worldMap){
@@ -428,7 +428,7 @@ function chart(box,view,onPick,styleSelect){
    }
   }
   const callouts=labels.append('g').attr('pointer-events','none');
-  const size=Math.max(13,Math.min(28,Math.floor(W/54))),ht=size+8,used=[],ctx=document.createElement('canvas').getContext('2d');ctx.font='700 '+size+'px Inter,Arial';
+  const size=Math.max(13,Math.min(28,Math.floor(W/54))),ht=size+8,zone=$('.scene .pin-tools'),used=zone?.offsetHeight?[{l:zone.offsetLeft-6,t:0,w:W-zone.offsetLeft+6,h:zone.offsetTop+zone.offsetHeight+6}]:[],ctx=document.createElement('canvas').getContext('2d');ctx.font='700 '+size+'px Inter,Arial';
   const items=rows.map((a,i)=>({a,i,pos:xy(mode===1?a.record.from:a.record.to)})).filter(o=>isInside(o.pos)).sort((a,b)=>a.pos[1]-b.pos[1]);
   for(let {a,i,pos:[x,y]} of items){
    const sel=a===focus,name=a.record.alias,word=name.length>15?name.slice(0,14)+'…':name,w=Math.ceil(ctx.measureText(word).width)+13;
@@ -437,7 +437,7 @@ function chart(box,view,onPick,styleSelect){
     const dy=(j%2?1:-1)*Math.ceil(j/2)*(ht+1);
     for(let dx of (j<5?[13,-w-13]:j<13?[13,-w-13,w+27,-2*w-27]:[13,-w-13,w+30,-2*w-30,2*w+40,-3*w-40])){
      const l=Math.max(3,Math.min(W-w-3,x+dx)),t=Math.max(3,Math.min(H-ht-3,y+dy-ht/2));
-     if(!used.some(u=>u.l<l+w+1&&l<u.l+u.w+1&&u.t<t+ht+1&&t<u.t+ht+1)&&!items.some(({pos:[a,b]})=>a>l-7&&a<l+w+7&&b>t-7&&b<t+ht+7)&&(view==='monde'||t+ht<H-43||l>136)){rect={l,t,w};break}
+     if(!used.some(u=>u.l<l+w+1&&l<u.l+u.w+1&&u.t<t+ht+1&&t<u.t+(u.h||ht)+1)&&!items.some(({pos:[a,b]})=>a>l-7&&a<l+w+7&&b>t-7&&b<t+ht+7)&&(view==='monde'||t+ht<H-43||l>136)){rect={l,t,w};break}
     }
    }
    const g=labels.append('g').attr('class','tag'+(sel?' active':spotlight?' muted':'')).attr('role','button').attr('aria-label',name).attr('tabindex',0).on('click',e=>{e.stopPropagation();pick(a.id)}).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a.id)}});
@@ -451,7 +451,7 @@ function chart(box,view,onPick,styleSelect){
    }
    g.append('circle').attr('cx',x).attr('cy',y).attr('r',sel?8:5.4).attr('fill',color).attr('stroke','white').attr('stroke-width',2)
   }
-  references([...used.map(r=>({...r,h:ht})),...items.map(o=>({l:o.pos[0]-6,t:o.pos[1]-6,w:12,h:12}))]);
+  references([...used.map(r=>({h:ht,...r})),...items.map(o=>({l:o.pos[0]-6,t:o.pos[1]-6,w:12,h:12}))]);
  }
  if(onPick){
   function placeAt(px,py){
@@ -480,7 +480,7 @@ function chart(box,view,onPick,styleSelect){
  return {view,centre,lastCount:rows.length,refresh,scale:f=>svg.call(zoom.scaleBy,f),reset:()=>svg.call(zoom.transform,d3.zoomIdentity),set(a,center=false){pt=a;if(center&&pt){let [x,y]=marker(a,project),f=view==='monde'?4:Math.min(12,3.1/project.ppk);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))}refresh(false)}}
 }
 
-function zoomButtons(){return '<button type="button" class="minor push" id="less" aria-label="Zoom arrière">−</button><button type="button" class="minor" id="more" aria-label="Zoom avant">+</button><button type="button" class="minor" id="resetMap">Recentrer</button>'}
+function zoomButtons(){return '<div class="pin-tools"><button type="button" class="minor" id="more" aria-label="Zoom avant">+</button><button type="button" class="minor" id="less" aria-label="Zoom arrière">−</button><button type="button" class="minor" id="resetMap" aria-label="Recentrer la carte" title="Recentrer">↺</button></div>'}
 function bindZoom(){$('#more').onclick=()=>activeMap?.scale(1.7);$('#less').onclick=()=>activeMap?.scale(.59);$('#resetMap').onclick=()=>activeMap?.reset()}
 // Student maps only. Keep the instructor display and unsupported browsers on D3.
 let glReady;
@@ -975,7 +975,7 @@ function student(){
  }
 }
 function done(){
- layout('<div class="results-head">'+head+'</div><section id="portrait" aria-label="Résultats du groupe"></section>'+'<section class="panel"><div class="eyebrow">Ta réponse</div><h2>Merci, '+esc(record.alias)+' !</h2><p>'+esc(record.from.name)+' → '+esc(record.to.name)+'</p><p>'+esc(record.why)+'</p>'+(record.vocation?'<p><strong>'+esc(record.program)+'</strong><br>'+esc(record.vocation)+'</p>':open?'<p><strong>Deux questions se sont ajoutées : ton programme d’études et ta motivation à enseigner.</strong></p>':'')+'<p class="muted">Pour revenir à ta réponse, ouvre le lien du cours sur ce navigateur.</p><div class="row">'+(open?'<button id="edit">'+(record.vocation?'Modifier':'Compléter ma réponse')+'</button>':'')+'<button class="link" id="remove">Retirer ma réponse</button></div></section>');
+ layout('<div class="results-head">'+head+'</div><section id="portrait" aria-label="Résultats du groupe"></section>'+'<section class="panel"><div class="eyebrow">Ta réponse</div><h2>Merci, '+esc(record.alias)+' !</h2><p>'+esc(record.from.name)+' → '+esc(record.to.name)+'</p><p>'+esc(record.why)+'</p>'+(record.vocation?'<p><strong>'+esc(record.program)+'</strong><br>'+esc(record.vocation)+'</p>':open?'<p><strong>Deux questions se sont ajoutées : ton programme d’études et ta motivation à enseigner.</strong></p>':'')+'<p class="muted">Pour revenir à ta réponse, ouvre le lien du cours sur ce navigateur.</p><div class="row">'+(open?'<button id="edit" class="minor">'+(record.vocation?'Modifier':'Compléter ma réponse')+'</button>':'')+'<button class="link" id="remove">Retirer ma réponse</button></div></section>');
  groupResults($('#portrait'));
  if(open)$('#edit').onclick=()=>{student()};
  $('#remove').onclick=async()=>{if(!confirm('Retirer ta réponse de la carte de la classe ?'))return;try{await api('withdraw');record={alias:'',why:'',program:'',vocation:'',from:null,to:null};hasSaved=false;student();notice('Ta réponse a été retirée.')}catch(e){notice(e.message)}}
@@ -997,7 +997,8 @@ async function dashboard(){
  try{count=await api('count')}catch(e){return login(e.message)}
  if(!window.qrcode)throw Error('Chargement de la carte interrompu. Recharge la page.');
  invite=count.invite;open=count.open;
- layout(head+'<p>Activité de présentation · Séance 1 · Accès prof</p><div class="dash"><section class="panel"><p class="eyebrow">Participation</p><div class="big" id="count">'+count.count+'</div><p id="status"></p><div class="row"><button id="present" class="go">Présenter la carte</button><button id="review" class="minor">Modérer</button><button class="minor" id="demo">Démo · 25 réponses fictives</button></div><div class="space"><button class="link" id="close"></button></div><button class="minor" id="export">Enregistrer les points · GeoJSON</button><p class="muted foot">Export privé avec prénoms ou pseudonymes, programmes d’études et motivations. Données en ligne conservées jusqu’au 30 avril 2027 inclus.</p></section><section class="panel"><div class="eyebrow">Lien pour le groupe</div><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><button id="copy">Copier le lien</button><p class="muted foot">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, appuie sur la flèche droite pour avancer et sur R pour recommencer.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
+ layout(head+'<div class="dash"><section class="panel"><h2>Participation</h2><div class="big" id="count">'+count.count+'</div><p id="status"></p><div class="row"><button id="present" class="go">Présenter la carte</button><button id="review" class="minor">Modérer</button><button id="close" class="minor"></button></div><div class="liste"><button id="demo"><strong>Voir la démo</strong><small>25 réponses fictives, rien n’est enregistré.</small></button><button id="export"><strong>Enregistrer les points</strong><small>Fichier GeoJSON privé : prénoms ou pseudonymes, programmes d’études et motivations. Données en ligne conservées jusqu’au 30 avril 2027 inclus.</small></button></div></section>'+
+ '<section class="panel"><h2>Lien pour le groupe</h2><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><p class="muted">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p><button id="copy" class="minor">Copier le lien</button></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, appuie sur la flèche droite pour avancer et sur R pour recommencer.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
  try{sessionStorage.setItem('quizPin',pin)}catch{}
  $('#logout').onclick=()=>{pin='';try{sessionStorage.removeItem('quizPin')}catch{}login()};
  const sync=o=>{open=o.open;$('#count').textContent=o.count;$('#status').textContent=open?'Collecte ouverte · actualisation automatique':'Collecte fermée';$('#close').textContent=open?'Fermer la collecte':'Rouvrir la collecte'};
@@ -1013,7 +1014,7 @@ async function dashboard(){
 }
 async function moderate(){
  let {rows}=await api('read'),dlg=$('#moderation');
- dlg.innerHTML='<div class="line"><h2>Réponses</h2><button id="finish">Terminé</button></div>'+(rows.length?'':'<p>Aucune réponse pour le moment.</p>')+rows.map(({record:r,hidden},i)=>'<article><div class="line"><strong>'+esc(r.alias)+'</strong><button class="minor" data-index="'+i+'">'+(hidden?'Réafficher':'Masquer')+'</button></div>'+esc(r.from.name)+' → '+esc(r.to.name)+'<br>'+esc(r.why)+(r.vocation?'<br><strong>'+esc(r.program)+'</strong> · '+esc(r.vocation):'')+'</article>').join('');
+ dlg.innerHTML='<div class="line"><h2>Réponses</h2><button id="finish" class="minor">Terminé</button></div>'+(rows.length?'':'<p>Aucune réponse pour le moment.</p>')+rows.map(({record:r,hidden},i)=>'<article><div class="line"><strong>'+esc(r.alias)+'</strong><button class="minor" data-index="'+i+'">'+(hidden?'Réafficher':'Masquer')+'</button></div>'+esc(r.from.name)+' → '+esc(r.to.name)+'<br>'+esc(r.why)+(r.vocation?'<br><strong>'+esc(r.program)+'</strong> · '+esc(r.vocation):'')+'</article>').join('');
  if(!dlg.open)dlg.showModal();$('#finish').onclick=()=>dlg.close();
  dlg.querySelectorAll('button[data-index]').forEach(b=>b.onclick=async()=>{let a=rows[+b.dataset.index];try{await api(a.hidden?'show':'hide',{id:a.id});await moderate()}catch(e){notice(e.message)}})
 }
@@ -1022,58 +1023,97 @@ function pick(id){if(!id||id===chosen){chosen='';if(mode===4)mode=3;updateView(f
 function updateView(redraw,trace=false){
  let a=rows.find(t=>t.id===chosen);if(!a)chosen='';const {centre,cut}=framing();if(mode===2)relief(framing(3).centre).catch(()=>{});
  const heading=['Portrait géographique de notre classe','Nos lieux d’origine','Nos destinations de rêve','De nos origines à nos destinations','Pourquoi ces destinations','Pourquoi enseigner la géographie et l’histoire'][mode];
- $('#title').textContent=heading;$('#step').textContent=mode+' / 5';$('#replay').hidden=mode<3||mode===5||!rows.length;$('#together').hidden=mode!==4&&!(mode===5&&a);$('#together').textContent=mode===5?'Toutes les réponses':'Tous les trajets';$('#replay').textContent=mode===4?'Rejouer le trajet':'Rejouer les trajets';
- $('#start').textContent='↺ Recommencer';$('#view').hidden=mode!==1;$('#view').value=mapView();$('#names').hidden=!mode||mode===5;$('#names').textContent=namesOn?'Masquer les noms':'Afficher les noms';$('#names').title='Afficher ou masquer les noms géographiques';$('#names').setAttribute('aria-pressed',String(namesOn));$('#prof-menus').hidden=!mode||mode===5;$('#projection').textContent=mapView()==='monde'?'Equal Earth'+(centre?' centrée à '+-centre+'° O':'')+' · superficies conservées':'Québec Lambert · EPSG:32198';$('.ctrl .tools').hidden=!mode||mode===5;
+ $('#title').textContent=heading;root.dataset.etape=mode;$('#step').textContent=mode?mode+' / 5':'';$('#replay').hidden=mode<3||mode===5||!rows.length;$('#together').hidden=mode!==4&&!(mode===5&&a);$('#together').textContent=mode===5?'Toutes les réponses':'Tous les trajets';$('#replay').textContent=mode===4?'Rejouer le trajet':'Rejouer les trajets';
+ const carte=mode>0&&mode<5;$('.opts').hidden=$('.scene .pin-tools').hidden=$('.bottom').hidden=!carte;if(mode===5)$('.bottom').hidden=false;$('#again').hidden=mode!==5;$('.pages').hidden=mode!==5;
+ $('#cadre').hidden=mode!==1;$('#view').value=mapView();$('#names').checked=namesOn;$('#projection').textContent=!carte?'':mapView()==='monde'?'Equal Earth'+(centre?' centrée à '+-centre+'° O':'')+' · superficies conservées':'Québec Lambert · EPSG:32198';
  $('#prev').disabled=mode===(demo?1:0);$('#advance').disabled=mode===5;
  $('#advance').textContent=['Dévoiler les origines →','Voir les destinations →','Relier les lieux →','Voir pourquoi →','Pourquoi enseigner →','Fin'][mode];
- $('#select').classList.toggle('hide',!mode||!rows.length);
- $('#select').innerHTML='<option value="">'+(mode===4?'Tous les trajets':mode===5?'Toutes les réponses':'Choisir un prénom')+'</option>'+rows.map(({record:r,id},i)=>mode===5&&!r.vocation?'':'<option value="'+esc(id)+'">'+esc(r.alias)+' · '+(i+1)+'</option>').join('');
+ $('#select').hidden=!mode||!rows.length;
+ $('#select').innerHTML='<option value="">'+(mode===4?'Tous les trajets':mode===5?'Toutes les réponses':'Choisir un prénom')+'</option>'+prenoms().filter(o=>mode!==5||o.vocation).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.nom)+'</option>').join('');
  $('#select').value=chosen;
  const info=$('#info');info.textContent='';$('#screen').classList.toggle('vows',mode===5);
  if(mode===5){vows(a);return}
  if(a&&mode){
-  const lead=document.createElement('strong');lead.textContent=a.record.alias+' · '+(mode===1?a.record.from.name:mode===2?a.record.to.name:a.record.from.name+' → '+a.record.to.name);info.append(lead);if(mode===4)info.append('　« '+a.record.why+' »')
+  const lead=document.createElement('strong');lead.textContent=a.record.alias+' · '+(mode===1?a.record.from.name:mode===2?a.record.to.name:a.record.from.name+' → '+a.record.to.name);info.append(lead);if(mode===4)info.append('« '+a.record.why+' »')
  }else info.textContent=mode===0?'':!rows.length?'En attente des réponses…':mode===3?'Clique sur un prénom pour savoir ce qui attire cette personne là-bas.'+(cut?' Une ligne coupée au bord continue de l’autre côté.':''):mode===4?'Choisis un prénom.':'';
- if(mode===2&&!a&&rows.length)info.textContent='Choisis un prénom pour découvrir sa destination.';if(mode===1&&!a&&rows.length)info.textContent='Choisis un prénom pour situer son lieu d’origine.';$('#info').style.visibility=mode?'visible':'hidden';
- if(!mode){$('#screen').removeAttribute('aria-busy');$('#screen').innerHTML='<div style="width:100%;height:100%;display:grid;place-items:center;background:#f3f6f8;text-align:center"><div><div style="max-width:min(42vh,62vw);margin:auto">'+qr()+'</div><h2>Participer à la carte</h2><p>GEO1118 · Séance 1</p></div></div>';$('#screen img').style.cssText='width:100%;height:auto';activeMap=null;return}
+ if(mode===2&&!a&&rows.length)info.textContent='Choisis un prénom pour découvrir sa destination.';if(mode===1&&!a&&rows.length)info.textContent='Choisis un prénom pour situer son lieu d’origine.';
+ if(!mode){
+  $('#screen').removeAttribute('aria-busy');activeMap=null;
+  $('#screen').innerHTML='<div class="accueil">'+qr()+'<div><h2>Scanne le code avec ton téléphone</h2><ol><li>Place ton lieu d’origine.</li><li>Place ta destination de rêve.</li><li>Dis ce qui te motive, en une phrase.</li></ol><p class="compte" id="recues"></p></div></div>';
+  received();return
+ }
  const view=mapView();if(redraw||!activeMap||activeMap.view!==view||activeMap.centre!==(view==='monde'?centre:0)||(mode===1&&!viewChoice&&activeMap.lastCount!==rows.length))activeMap=chart($('#screen'),view,null,$('#prof-style'));else activeMap.refresh(trace)
 }
+// Prénoms en ordre alphabétique. Un numéro s’ajoute seulement quand deux personnes ont le même.
+function prenoms(){
+ const vus={},total={};for(const {record:r} of rows)total[r.alias]=(total[r.alias]||0)+1;
+ return rows.map(({id,record:r})=>({id,vocation:r.vocation,nom:r.alias+(total[r.alias]>1?' ('+(vus[r.alias]=(vus[r.alias]||0)+1)+')':'')})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true}))
+}
+let arrivals=null,page=0;
+function received(){const e=$('#recues');if(e)e.innerHTML=arrivals===null?'Facultatif et non noté · 3 min':'<strong>'+arrivals+'</strong> réponse'+(arrivals>1?'s reçues':' reçue')}
 // Étape 5 : programme d’études et motivation. Les réponses de l’ancien formulaire n’en ont pas.
 function vows(a){
- const box=$('#screen'),top=box.scrollTop,list=rows.filter(r=>r.record.vocation),missing=rows.length-list.length;
- activeMap=null;box.removeAttribute('aria-busy');$('#info').style.visibility='visible';
+ const box=$('#screen'),list=rows.filter(r=>r.record.vocation),missing=rows.length-list.length,solo=a?.record.vocation?a:null;
+ const per=matchMedia('(max-width:800px)').matches?1/0:6,pages=Math.max(1,Math.ceil(list.length/per)),cut=i=>Math.round(i*list.length/pages);
+ page=Math.max(0,Math.min(page,pages-1));activeMap=null;box.removeAttribute('aria-busy');
  const card=({id,record:r})=>'<button type="button" data-id="'+esc(id)+'"><strong>'+esc(r.alias)+'</strong><small>'+esc(r.program)+'</small><span>'+esc(r.vocation)+'</span></button>';
- box.innerHTML='<div class="vow-list'+(a?.record.vocation?' one':'')+'">'+(a?.record.vocation?[a]:list).map(card).join('')+'</div>';
- if(!a)box.scrollTop=top;
+ const most=solo?1:Math.ceil(list.length/pages),cols=most===4?2:Math.min(3,most)||1;
+ $('#info').textContent=!list.length?'En attente des réponses…':(solo?'':'Clique sur une réponse pour l’agrandir.')+(missing&&!solo?' Sans réponse à cette question : '+missing+'.':'');$('.bottom').hidden=!!solo;
+ // Le plus gros texte qui entre dans les cartes, le même sur toutes les pages.
+ let size=Math.min(innerWidth*(solo?.029:.02),innerHeight*(solo?.052:.036));
+ const draw=part=>{
+  box.innerHTML='<div class="vow-list'+(solo?' one':'')+'" style="--cols:'+cols+';--rows:'+(most>3?2:1)+';font-size:'+size+'px">'+part.map(card).join('')+'</div>';
+  const grid=box.firstChild;while(size>15&&[...grid.children].some(c=>c.scrollHeight>c.clientHeight+1))grid.style.fontSize=(size-=1)+'px'
+ };
+ if(solo)draw([solo]);else{if(per===6)for(let i=0;i<pages;i++)draw(list.slice(cut(i),cut(i+1)));else size=18;draw(list.slice(cut(page),cut(page+1)))}
  box.querySelectorAll('button').forEach(b=>b.onclick=()=>pick(b.dataset.id));
- $('#info').textContent=!list.length?'En attente des réponses…':(a?'':'Clique sur une réponse pour l’agrandir.')+(missing&&!a?' Sans réponse à cette question : '+missing+'.':'')
+ const rank=solo?list.indexOf(solo):page;if(solo)while(rank>=cut(page+1))page++;if(solo)while(rank<cut(page))page--;
+ const last=(solo?list.length:pages)-1;
+ $('.pages').hidden=last<1;$('#avant').disabled=!rank;$('#apres').disabled=rank===last;
+ $('#page').textContent=solo?'Réponse '+(rank+1)+' sur '+list.length:'Réponses '+(cut(page)+1)+' à '+cut(page+1)+' sur '+list.length;
+}
+// Flèches de l’étape 5 : page suivante, ou personne suivante quand une réponse est agrandie.
+function turn(d){
+ const list=rows.filter(r=>r.record.vocation),i=list.findIndex(r=>r.id===chosen);
+ if(i>=0){if(list[i+d]){chosen=list[i+d].id;updateView(false)}return true}
+ const before=page;page+=d;updateView(false);return page!==before
 }
 async function present(simulate=false){
  await geography();demo=simulate;namesOn=true;viewChoice='';screen=true;mode=demo?(Number(new URLSearchParams(location.search).get('etape'))===3?3:1):0;chosen='';all=[];rows=[];
- layout('<div class="bar"><h1 id="title"></h1><div class="row"><span id="number"></span><button id="fs" class="minor">Plein écran</button><button id="exit" class="minor">Quitter</button></div></div><div id="screen" class="map screen"></div><div class="bottom"><p id="info" aria-live="polite"></p><select id="select" aria-label="Choisir un prénom"></select><div id="prof-menus">'+menu('prof-style','de la classe')+'<small id="projection"></small></div></div><div class="ctrl"><div class="row"><button class="minor" id="start">↺ Recommencer</button><button class="minor" id="prev">← Retour</button><span id="step"></span></div><div class="tools"><select id="view" aria-label="Cadrage"><option value="qc">Québec entier</option><option value="sud">Sud du Québec</option><option value="monde">Monde</option></select><button class="minor" id="names"></button>'+zoomButtons()+'</div><button id="replay" class="minor" hidden>Rejouer les trajets</button><button id="together" hidden>Tous les trajets</button><button id="advance" class="go"></button></div>',true);
+ arrivals=null;page=0;
+ layout('<div class="bar"><h1 id="title"></h1><div class="row"><span id="number"></span><button id="fs" class="minor">Plein écran</button><button id="exit" class="minor">Quitter</button></div></div>'+
+ '<div class="scene"><div id="screen" class="map screen"></div>'+zoomButtons()+'</div>'+
+ '<div class="bottom"><small id="projection"></small><p id="info" aria-live="polite"></p></div>'+
+ '<div class="ctrl"><div class="row"><button class="minor" id="prev">← Retour</button><span id="step"></span></div><div class="row suite">'+
+ '<div class="pages" hidden><button class="minor" id="avant" aria-label="Précédent">←</button><span id="page"></span><button class="minor" id="apres" aria-label="Suivant">→</button></div>'+
+ '<select id="select" aria-label="Choisir un prénom"></select>'+
+ '<details class="opts"><summary>Réglages</summary><div class="reglages"><label id="cadre">Cadrage <select id="view"><option value="qc">Québec entier</option><option value="sud">Sud du Québec</option><option value="monde">Monde</option></select></label>'+menu('prof-style','de la classe')+'<label id="noms">Noms de lieux <input type="checkbox" id="names"></label><hr><button class="link" id="start">Recommencer la présentation</button></div></details>'+
+ '<button id="replay" class="minor" hidden></button><button id="together" class="minor" hidden></button><button id="again" class="minor" hidden>Recommencer</button><button id="advance" class="go"></button></div></div>',true);
  $('#number').classList.toggle('demo',demo);if(demo)$('#exit').textContent='Quitter la démo';let gen=version,busy=false,seq=0;
  async function refresh(force=false){
   let ticket=++seq;try{
    const r=demo?{rows:samples}:await api(mode?'read':'count');if(gen!==version||ticket!==seq)return;
    const list=mode?r.rows.filter(a=>!a.hidden):[];const changed=JSON.stringify(list)!==JSON.stringify(rows);
-   rows=list;$('#number').textContent=(demo?'Démo · ':'')+(mode?rows.length:r.count)+' réponse'+((mode?rows.length:r.count)>1?'s':'')+(demo?' fictives':'');
+   rows=list;if(!mode){arrivals=r.count;received()}$('#number').textContent=!mode?'':(demo?'Démo · ':'')+(mode?rows.length:r.count)+' réponse'+((mode?rows.length:r.count)>1?'s':'')+(demo?' fictives':'');
    if(mode===4&&!rows.some(a=>a.id===chosen))chosen=rows[0]?.id||'';
    if(force||changed)updateView(force)
   }catch(e){if(gen!==version)return;if(e.code===403)return login();$('#number').textContent='Reconnexion…';if(force)notice('Vérifie la connexion Internet.')}
  }
  async function go(n){
   if(busy||n===mode||n<(demo?1:0)||n>5)return;
-  busy=true;mode=n;chosen='';if(!mode||mode===1){rows=[];viewChoice='';if(!mode)updateView(true)}
+  busy=true;mode=n;chosen='';page=0;$('.opts').open=false;if(!mode||mode===1){rows=[];viewChoice='';if(!mode)updateView(true)}
   await refresh(true);busy=false
  }
- $('#view').onchange=e=>{viewChoice=e.target.value==='sud'&&rows.length&&rows.every(({record:{from:p}})=>p.x>=-80.1&&p.x<=-61&&p.y>=44.8&&p.y<=51.4)?'':e.target.value;updateView(true)};$('#names').onclick=()=>{namesOn=!namesOn;updateView(false)};
+ $('#view').onchange=e=>{viewChoice=e.target.value==='sud'&&rows.length&&rows.every(({record:{from:p}})=>p.x>=-80.1&&p.x<=-61&&p.y>=44.8&&p.y<=51.4)?'':e.target.value;updateView(true)};$('#names').onchange=e=>{namesOn=e.target.checked;updateView(false)};
  $('#replay').onclick=()=>activeMap?.refresh(true);$('#together').onclick=()=>pick('');
- $('#start').onclick=()=>{viewChoice='';chosen='';namesOn=true;if(demo&&mode===1)updateView(true);else go(demo?1:0)};$('#prev').onclick=()=>go(mode-1);$('#advance').onclick=()=>go(mode+1);$('#select').onchange=e=>pick(e.target.value);
+ $('#avant').onclick=()=>turn(-1);$('#apres').onclick=()=>turn(1);$('#again').onclick=()=>$('#start').click();
+ $('#start').onclick=()=>{$('.opts').open=false;viewChoice='';chosen='';namesOn=true;if(demo&&mode===1)updateView(true);else go(demo?1:0)};$('#prev').onclick=()=>go(mode-1);$('#advance').onclick=()=>go(mode+1);$('#select').onchange=e=>pick(e.target.value);
  $('#exit').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();demo=false;history.replaceState(null,'',location.pathname);if(pin)await dashboard();else login()};
  $('#fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Utilise le mode plein écran de ton navigateur.')}};
- bindZoom();let onkey=e=>{if(e.key==='Escape'&&(mode===4||mode===5&&chosen)){pick('');return}if(e.target.closest('select')||e.repeat)return;if(e.key==='ArrowRight')go(mode+1);if(e.key==='ArrowLeft')go(mode-1);if(e.key.toLowerCase()==='r')$('#start').click()};
+ bindZoom();const away=e=>{const o=$('.opts');if(o?.open&&!o.contains(e.target))o.open=false};
+ let onkey=e=>{if(e.key==='Escape'&&$('.opts').open){$('.opts').open=false;return}if(e.key==='Escape'&&(mode===4||mode===5&&chosen)){pick('');return}if(e.target.closest('select')||e.repeat)return;if(e.key==='ArrowRight'&&!(mode===5&&turn(1)))go(mode+1);if(e.key==='ArrowLeft'&&!(mode===5&&turn(-1)))go(mode-1);if(e.key.toLowerCase()==='r')$('#start').click()};
  let onsize=()=>{if(screen&&gen===version)updateView(true)};
- document.addEventListener('keydown',onkey);window.addEventListener('resize',onsize);cleanup=()=>{document.removeEventListener('keydown',onkey);window.removeEventListener('resize',onsize)};
+ document.addEventListener('keydown',onkey);document.addEventListener('pointerdown',away);window.addEventListener('resize',onsize);cleanup=()=>{delete root.dataset.etape;document.removeEventListener('keydown',onkey);document.removeEventListener('pointerdown',away);window.removeEventListener('resize',onsize)};
  if(!demo)updateView(true);await refresh(true);if(!demo&&gen===version)loop=setInterval(()=>{if(!busy&&!document.hidden)refresh()},4500)
 }
 async function boot(){
