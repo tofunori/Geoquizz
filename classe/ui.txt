@@ -890,7 +890,7 @@ function student(){
   <textarea id="why" required rows="2" maxlength="170" placeholder="J’aimerais y aller pour…">${esc(record.why)}</textarea></div>
   <div><label for="program">Ton programme d’études</label>
   <input id="program" required maxlength="80" autocomplete="off" placeholder="Ex. Enseignement au secondaire" value="${esc(record.program)}"></div>
-  <div><label for="vocation">Qu’est-ce qui te motive à devenir prof de géographie et d’histoire ?</label>
+  <div><label for="vocation">Qu’est-ce qui te motive à étudier l’enseignement au secondaire, option géo-histoire ?</label>
   <textarea id="vocation" required rows="2" maxlength="200" placeholder="Ce qui me motive, c’est…">${esc(record.vocation)}</textarea></div>
  </div>
  <label class="check"><input type="checkbox" id="agree" required ${record.agree?'checked':''}>J’accepte la projection de ma réponse en classe et le partage des résultats par région ou pays avec le groupe.</label>
