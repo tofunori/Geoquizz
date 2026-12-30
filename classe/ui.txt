@@ -1057,12 +1057,12 @@ function vows(a){
  const per=matchMedia('(max-width:800px)').matches?1/0:6,pages=Math.max(1,Math.ceil(list.length/per)),cut=i=>Math.round(i*list.length/pages);
  page=Math.max(0,Math.min(page,pages-1));activeMap=null;box.removeAttribute('aria-busy');
  const card=({id,record:r})=>'<button type="button" data-id="'+esc(id)+'"><strong>'+esc(r.alias)+'</strong><small>'+esc(r.program)+'</small><span>'+esc(r.vocation)+'</span></button>';
- const most=solo?1:Math.ceil(list.length/pages),cols=most===4?2:Math.min(3,most)||1;
+ const most=solo?1:Math.ceil(list.length/pages),tall=innerHeight>innerWidth,cols=most===4||tall&&most>1?2:Math.min(3,most)||1;
  $('#info').textContent=!list.length?'En attente des réponses…':(solo?'':'Clique sur une réponse pour l’agrandir.')+(missing&&!solo?' Sans réponse à cette question : '+missing+'.':'');$('.bottom').hidden=!!solo;
  // Le plus gros texte qui entre dans les cartes, le même sur toutes les pages.
- let size=Math.min(innerWidth*(solo?.029:.02),innerHeight*(solo?.052:.036));
+ let size=tall?innerWidth*(solo?.046:.032):Math.min(innerWidth*(solo?.029:.02),innerHeight*(solo?.052:.036));
  const draw=part=>{
-  box.innerHTML='<div class="vow-list'+(solo?' one':'')+'" style="--cols:'+cols+';--rows:'+(most>3?2:1)+';font-size:'+size+'px">'+part.map(card).join('')+'</div>';
+  box.innerHTML='<div class="vow-list'+(solo?' one':'')+'" style="--cols:'+cols+';--rows:'+Math.ceil(most/cols)+';font-size:'+size+'px">'+part.map(card).join('')+'</div>';
   const grid=box.firstChild;while(size>15&&[...grid.children].some(c=>c.scrollHeight>c.clientHeight+1))grid.style.fontSize=(size-=1)+'px'
  };
  if(solo)draw([solo]);else{if(per===6)for(let i=0;i<pages;i++)draw(list.slice(cut(i),cut(i+1)));else size=18;draw(list.slice(cut(page),cut(page+1)))}
