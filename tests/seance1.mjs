@@ -14,10 +14,11 @@ async function classMap() {
   assert.ok(invite);
   await ok("classe", { op: "open", pin });
   const a = { invite, key: student() }, b = { invite, key: student() };
-  const answer = { op: "save", alias: "Équipière fictive", why: "Pour voir les volcans.", agree: true, groupV1: true,
+  const answer = { op: "save", alias: "Équipière fictive", why: "Pour voir les volcans.", program: "Programme fictif", vocation: "Transmettre ma passion.", agree: true, groupV1: true,
     from: { name: "Trois-Rivières", x: -72.5477, y: 46.3432 }, to: { name: "Reykjavik", x: -21.9426, y: 64.1466 }, zones: { from: -5, to: 98 } };
   await refused(403, "classe", { ...answer, ...a, invite: "faux" });
   await refused(400, "classe", { ...answer, ...a, agree: false });
+  for (const field of ["program", "vocation"]) assert.match(await refused(400, "classe", { ...answer, ...a, [field]: " " }), /recharge la page/);
   await refused(403, "classe", { op: "summary", ...b });
   await ok("classe", { ...answer, ...a });
   await ok("classe", { ...answer, ...b, alias: "Autre fictif" });
@@ -25,8 +26,9 @@ async function classMap() {
 
   const own = (await ok("classe", { op: "own", ...a })).record;
   assert.deepEqual([own.from.x, own.from.y, own.to.x, own.to.y], [-72.5, 46.3, -21.9, 64.1]);
+  assert.deepEqual([own.program, own.vocation], ["Programme fictif", "Transmettre ma passion."]);
   const shared = JSON.stringify(await ok("classe", { op: "summary", ...a }));
-  for (const secret of ["fictif", "fictive", "volcans", "Trois-Rivières", "46.3"]) assert.ok(!shared.includes(secret), secret);
+  for (const secret of ["fictif", "fictive", "volcans", "Programme", "passion", "Trois-Rivières", "46.3"]) assert.ok(!shared.includes(secret), secret);
   await refused(403, "classe", { op: "read", ...a });
 
   const { rows } = await ok("classe", { op: "read", pin }), mine = rows.find(r => r.record.alias === "Autre fictif");
