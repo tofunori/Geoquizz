@@ -1,0 +1,312 @@
+// Moteur de la carte projetée : la carte graphique dessine le fond dans la vraie projection (Equal Earth ou Québec Lambert).
+// Zoomer ou glisser ne change qu’une échelle et un décalage. Le détail arrive par tuiles, selon le zoom.
+const RAMPS=[
+ // Terres du monde (altitude en mètres, couleur) : mêmes teintes que terre-1.webp.
+ [6400,[[0,232,238,214],[35,229,236,208],[75,223,233,202],[150,212,229,196],[250,197,223,188],[400,181,216,180],[600,166,206,173],[850,157,197,165],[1150,172,196,160],[1450,191,197,158],[1800,205,196,153],[2250,215,192,146],[2750,210,180,136],[3250,205,175,136],[3750,214,187,154],[4500,235,219,194],[5500,249,243,228],[6400,250,247,242]]],
+ // Fonds marins, en profondeur.
+ [9000,[[0,170,213,226],[30,170,214,226],[75,180,219,228],[150,192,228,231],[350,204,235,237],[750,200,234,236],[1500,189,228,235],[2500,177,220,233],[3500,167,212,230],[4500,157,205,226],[5500,150,198,221],[6500,142,192,216],[8000,128,178,202],[9000,120,170,196]]],
+ // Le Québec, puis ses voisins sous un voile clair : mêmes teintes que quebec-1.webp et vallee-1.webp.
+ [6400,[[0,238,240,210],[35,235,236,207],[75,226,232,201],[125,210,228,195],[175,195,222,188],[250,182,216,183],[350,165,207,177],[450,152,199,170],[550,140,190,161],[650,150,188,159],[750,166,191,159],[850,190,198,166],[1000,212,202,174],[1300,224,212,192],[6400,240,232,220]]]
+];
+const veiled=[6400,RAMPS[2][1].map(([h,...c])=>[h,...c.map((v,i)=>v*.3+[240,241,232][i]*.7)])];
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);
+// Couleur et épaisseur (en pixels) des traits, du plus loin au plus près.
+const LOOKS={
+ relief:{water:'#aad5e2',shore:['#4f8da2',1.9,2.5],river:['#5fa6c6',.8,1.7],country:['#3d5a59',1,2],state:['#5f7674',.6,1.3],border:['#526f6d',.85,.85,.75],grid:['#5a9097',.62,.41]},
+ reliefQc:{water:'#85c3da',shore:['#4c93b8',1.8,2.4],river:['#62a9cb',.8,1.6],country:['#8a9c96',.8,1.2],limit:['#3f5f57',1.2,2.1]},
+ outline:{land:'#faf7ec',water:'#c9e4ec',shore:['#5f95a9',1.9,2.4],river:['#7db2c5',.7,1.3],country:['#445a5a',1,1.9],state:['#647674',.7,1.4],coast:['#6598ab',.85],border:['#6598ab',.85]},
+ admin:{land:'#f1eee4',water:'#d6ebf3',shore:['#6e98a6',1.7,2.2],river:['#81aebb',.6,1.2],country:['#445a5a',1,1.9],state:['#647674',.6,1.2],coast:['#516a6b',.75],border:['#516a6b',.9],fills:true,limit:['#485957',1,1.9],regions:['#485957',.9,1.7]},
+ water:{land:'#fffdf6',water:'#95d1e9',shore:['#2f82a9',1.9,2.5],river:['#237baa',1.05,2.1],stream:['#58a5c7',.4,1],coast:['#3886ac',.9],border:['#c4cdc6',.6],rivers:['#237baa',1.05]}
+};
+const EOX={sat:'s2cloudless-2025',osm:'osm'};
+let engine;
+function mapEngine(){
+ if(engine!==undefined)return engine;
+ try{engine=buildEngine()}catch(e){engine=null}
+ return engine
+}
+function buildEngine(){
+ if(!window.OffscreenCanvas||!window.createImageBitmap||!window.Worker)return null;
+ // Sans vraie carte graphique, le navigateur l’imite et tout devient lent : on garde alors la carte SVG.
+ // « ?rendu=gpu » force le moteur, pour les essais.
+ const forced=new URLSearchParams(location.search).get('rendu')==='gpu';
+ const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:(window.devicePixelRatio||1)<1.5,stencil:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:!forced});
+ if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)return null;
+ const card=gl.getExtension('WEBGL_debug_renderer_info');
+ if(!forced&&/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(card?card.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))){gl.getExtension('WEBGL_lose_context')?.loseContext();return null}
+ canvas.className='fond-gl';canvas.setAttribute('aria-hidden','true');
+ const program=(vs,fs)=>{
+  const p=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+src);gl.compileShader(s);gl.attachShader(p,s)}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p)||'WebGL');
+  const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const {name}=gl.getActiveUniform(p,i);u[name]=gl.getUniformLocation(p,name)}
+  return {p,u}
+ };
+ // kind : 0 image, 1 relief, 2 couleur unie, 3 couleur par sommet.
+ const area=program(`layout(location=0) in vec2 pos;layout(location=1) in vec2 st;layout(location=2) in vec4 tint;
+uniform vec4 view;out vec2 uv;out vec4 own;void main(){uv=st;own=tint;gl_Position=vec4(pos*view.xy+view.zw,0,1);}`,
+`in vec2 uv;in vec4 own;uniform sampler2D img,ramp;uniform int kind,wet,row;uniform float alpha,gain;uniform vec3 flatColor;out vec4 color;
+vec3 pick(float t,int r){return texture(ramp,vec2((t*255.+.5)/256.,(float(r)+.5)/4.)).rgb;}
+void main(){
+ if(kind==0){vec4 c=texture(img,uv);color=vec4(min(vec3(1),c.rgb*gain),c.a*alpha);return;}
+ if(kind==2){color=vec4(flatColor,alpha);return;}
+ if(kind==3){color=vec4(own.rgb,alpha);return;}
+ vec3 t=texture(img,uv).rgb;float s=t.r*255./128.;
+ // wet : 0 terre, 1 eau avec profondeur, 2 eau unie, 3 selon le signe de l’altitude, 4 glace.
+ bool sea=wet==1||wet==3&&t.b>.004;
+ vec3 c=wet==2||wet==4?flatColor:pick(sea?t.b:t.g,sea?1:row);
+ if(wet!=2){float d=(s-1.)*(sea?.7:1.);c=d<0.?c*(1.+d*.8):mix(c,vec3(1.),min(1.,d*.75));}
+ color=vec4(c,alpha);
+}`);
+ const stroke=program(`layout(location=0) in vec2 corner;layout(location=1) in vec4 ends;layout(location=2) in float run;
+uniform vec4 view;uniform vec2 size;uniform float width;out vec2 at;out float len;out float along;
+void main(){vec2 a=(ends.xy*view.xy+view.zw)*size*.5,b=(ends.zw*view.xy+view.zw)*size*.5,d=b-a;len=length(d);d=len>0.?d/len:vec2(1,0);
+ float r=width*.5+1.;at=vec2(mix(-r,len+r,corner.x),(corner.y*2.-1.)*r);along=run*view.x*size.x*.5;
+ vec2 p=a+d*at.x+vec2(-d.y,d.x)*at.y;gl_Position=vec4(p/(size*.5),0,1);}`,
+`in vec2 at;in float len;in float along;uniform float width,alpha,dash;uniform vec3 flatColor;out vec4 color;
+void main(){float d=length(vec2(at.x-clamp(at.x,0.,len),at.y));float a=clamp(width*.5+.5-d,0.,1.)*min(1.,width);
+ if(dash>0.&&mod(along+at.x,dash*2.2)>dash*1.3)discard;if(a<=0.)discard;color=vec4(flatColor,a*alpha);}`);
+ const buffer=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b};
+ const unit=buffer(new Float32Array([0,0,1,0,0,1,1,1]));
+ // Chaque objet dessinable : un tableau de sommets et son nombre d’éléments.
+ function surface(pos,stride,tint,index){
+  const vao=gl.createVertexArray(),used=[];gl.bindVertexArray(vao);used.push(buffer(pos));
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,stride*4,0);
+  if(stride===4){gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,16,8)}
+  if(tint){used.push(buffer(tint));gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,0,0)}
+  if(index){const b=gl.createBuffer();used.push(b);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,index,gl.STATIC_DRAW)}
+  gl.bindVertexArray(null);return {vao,used,count:index?index.length:pos.length/stride,index:!!index}
+ }
+ function segments(data){
+  const vao=gl.createVertexArray(),b=(gl.bindVertexArray(vao),gl.bindBuffer(gl.ARRAY_BUFFER,unit),gl.enableVertexAttribArray(0),gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0),buffer(data));
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,20,0);gl.vertexAttribDivisor(1,1);
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,20,16);gl.vertexAttribDivisor(2,1);
+  gl.bindVertexArray(null);return {vao,used:[b],count:data.length/5}
+ }
+ const free=o=>{if(!o?.vao)return;gl.deleteVertexArray(o.vao);o.used.forEach(b=>gl.deleteBuffer(b))};
+ function picture(source,{size,smooth=true}={}){
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  if(size)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,size[0],size[1],0,gl.RGBA,gl.UNSIGNED_BYTE,source);
+  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,source);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,smooth?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
+  if(smooth)gl.generateMipmap(gl.TEXTURE_2D);return t
+ }
+ const rampPixels=new Uint8Array(256*4*4);
+ [RAMPS[0],RAMPS[1],RAMPS[2],veiled].forEach(([top,stops],row)=>{for(let i=0;i<256;i++){
+  const h=top*(i/255)**2;let n=stops.findIndex(s=>s[0]>=h);if(n<1)n=n?stops.length-1:1;
+  const [a,b]=[stops[n-1],stops[n]],t=Math.max(0,Math.min(1,(h-a[0])/(b[0]-a[0])));
+  for(let c=0;c<3;c++)rampPixels[4*(row*256+i)+c]=a[c+1]+(b[c+1]-a[c+1])*t;rampPixels[4*(row*256+i)+3]=255}});
+ const rampTexture=picture(rampPixels,{size:[256,4],smooth:false});
+
+ // Deux ouvriers : l’un peut lire une tuile pendant que l’autre calcule.
+ const calls=new Map(),crew=[0,1].map(()=>{const w=new Worker('/classe/tuiles.js');w.onmessage=({data:{id,result,error}})=>{const c=calls.get(id);calls.delete(id);if(error)c?.ko(Error(error));else c?.ok(result)};
+  w.onerror=()=>{for(const [id,c] of calls)if(c.w===w){calls.delete(id);c.ko(Error('Ouvrier'))}};return w});
+ let ticket=0;const ask=(op,job)=>new Promise((ok,ko)=>{const id=++ticket,w=crew[op==='atlas'?0:id%2];calls.set(id,{ok,ko,w});w.postMessage({id,op,...job})});
+
+ let scene=null,P,wake=()=>{},lost=()=>{},frameId=0,busy=0,credited=false,complete=false;
+ const images=new Map(),shapes=new Map(),meshes=new Map(),boxes=new Map(),bases=new Map();
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();engine=null;crew.forEach(w=>w.terminate());lost()});
+ function once(map,key,make){
+  let e=map.get(key);
+  if(!e){e={state:'wait',born:performance.now(),tries:0};map.set(key,e)}
+  if(e.state==='wait'||e.state==='ko'&&performance.now()>e.retry){
+   e.state='load';e.tries++;busy++;
+   make().then(v=>{e.value=v;e.state='ok';e.ready=performance.now()},()=>{e.state='ko';e.retry=performance.now()+(e.tries<3?4000*e.tries:60000)}).finally(()=>{busy--;wake()})
+  }
+  return e
+ }
+ // Fonds d’ensemble, toujours présents sous les tuiles.
+ async function bitmap(url){
+  if(url.startsWith('data:')){const img=new Image();img.src=url;await img.decode();return img}
+  const r=await fetch(url);if(!r.ok)throw Error('Fond');return createImageBitmap(await r.blob())
+ }
+ function base(){
+  const {style,world,proj}=scene;
+  if(world){
+   if(style==='relief'){
+    return [{image:once(bases,'terre',async()=>picture(await bitmap('/classe/terre-1.webp'))),mesh:grid('terre@'+proj.centre,()=>{
+     // Même image, quel que soit le méridien central : chaque parallèle glisse à sa place.
+     const raw=plan({type:'ee',centre:0}),pos=[],idx=[],rows=240;
+     for(const [s0,s1,offset] of P.parts(-180,180)){const first=pos.length/4;
+      for(let j=0;j<=rows;j++)for(const s of [s0,s1]){const lat=90-180*j/rows,lon=-180+360*s,a=P.at(lon+offset,lat),b=raw.at(lon,lat);pos.push(a[0],a[1],.5+b[0]/(2*raw.maxX),.5+b[1]/(2*raw.maxY));if(j&&s===s0){const n=first+2*j;idx.push(n-2,n-1,n,n-1,n+1,n)}}}
+     return [pos,idx]})}]
+   }
+   return []
+  }
+  return [['quebec','qc',-1580,2250,3040,2440],['vallee','south',-960,790,1360,880]].map(([file,sheet,x,y,w,h])=>({
+   image:once(bases,file+(LOOKS[style]&&style!=='relief'?style:''),async()=>{
+    if(!LOOKS[style]||style==='relief')return picture(await bitmap('/classe/'+file+'-1.webp'));
+    const s=(await fetchStyles())[sheet];return picture(await bitmap('data:image/png;base64,'+s[style]+s.body))}),
+   mesh:grid(file,()=>[[x,-y,0,0,x+w,-y,1,0,x,h-y,0,1,x+w,h-y,1,1],[0,1,2,1,3,2]])}))
+ }
+ function grid(key,make){let m=meshes.get(key);if(!m){const [pos,idx]=make();m=surface(new Float32Array(pos),4,null,new Uint16Array(idx));meshes.set(key,m)}m.last=frameId;return m}
+ function tileMesh(t){
+  return grid(scene.id+(t.wgs?'w':'m')+t.key,()=>{
+   const n=t.z<=6?16:8,f=tileFrame(t.z,t.x,t.y,t.wgs),pos=[],idx=[];
+   for(const [s0,s1,offset] of P.parts(f.w,f.e)){const first=pos.length/4;
+    for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+     const s=s0+(s1-s0)*i/n,q=P.at(f.w+s*(f.e-f.w)+offset,f.lat(j/n)),id=first+j*(n+1)+i;pos.push(q[0],q[1],s,j/n);
+     if(i&&j)idx.push(id-n-2,id-n-1,id-1,id-n-1,id,id-1)}}
+   return [pos,idx]})
+ }
+ function bounds(z,x,y,wgs){
+  const key=scene.id+(wgs?'w':'m')+z+'/'+x+'/'+y;let b=boxes.get(key);if(b!==undefined)return b;
+  const f=tileFrame(z,x,y,wgs);b=null;
+  if(P.inside(f.w,f.lat(1),f.e,f.lat(0))){
+   b=[1/0,1/0,-1/0,-1/0];
+   for(const [s0,s1,offset] of P.parts(f.w,f.e))for(let j=0;j<=6;j++)for(let i=0;i<=6;i++){const q=P.at(f.w+(s0+(s1-s0)*i/6)*(f.e-f.w)+offset,f.lat(j/6));b=[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[0]),Math.max(b[3],q[1])]}
+   const pad=.02*Math.max(b[2]-b[0],b[3]-b[1]);b=[b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad]
+  }
+  if(boxes.size>9000)boxes.clear();boxes.set(key,b);return b
+ }
+ function cover(z,wgs,[l,t,r,b]){
+  const out=[],visit=(a,x,y)=>{
+   if(a>2||scene.world){const q=bounds(a,x,y,wgs);if(!q||q[2]<l||q[0]>r||q[3]<t||q[1]>b)return;if(a===z){out.push({z,x,y,wgs,key:z+'/'+x+'/'+y,far:Math.hypot((q[0]+q[2]-l-r)/2,(q[1]+q[3]-t-b)/2)});return}}
+   for(let i=0;i<4;i++)visit(a+1,2*x+(i&1),2*y+(i>>1))
+  };
+  visit(0,0,0);if(wgs)visit(0,1,0);return out.sort((a,b)=>a.far-b.far)
+ }
+ const near=(t,z)=>{const d=t.z-z;return d>=0?{z,x:t.x>>d,y:t.y>>d,wgs:t.wgs,key:z+'/'+(t.x>>d)+'/'+(t.y>>d)}:null};
+
+ // Ce qu’il faut pour une tuile dans le style actif. « go » lance les téléchargements manquants.
+ function tile(t,go){
+  const {style}=scene,raster=EOX[style],now=performance.now();
+  const iKey=(raster?style:'relief')+'/'+t.key,sKey=scene.id+'/'+t.key;
+  const needImage=raster||style==='relief',needShape=!raster;
+  let image=images.get(iKey),shape=shapes.get(sKey);
+  if(go&&needImage&&(!image||image.state!=='ok')&&busy<limit())image=once(images,iKey,raster?async()=>{
+   const r=await fetch('https://tiles.maps.eox.at/wmts/1.0.0/'+raster+'/default/WGS84/'+t.z+'/'+t.y+'/'+t.x+'.jpg',{signal:AbortSignal.timeout(12000),referrerPolicy:'no-referrer'});
+   if(!r.ok)throw Error('Tuile');return picture(await createImageBitmap(await r.blob()))
+  }:async()=>{const {pixels}=await ask('relief',{z:t.z,x:t.x,y:t.y});return picture(pixels,{size:[512,512]})});
+  if(go&&needShape&&(!shape||shape.state!=='ok')&&busy<limit())shape=once(shapes,sKey,async()=>{
+   const v=await ask('traits',{z:t.z,x:t.x,y:t.y,proj:scene.proj}),out={water:v.water.length?surface(v.water,4):null,ice:v.ice.length?surface(v.ice,4):null};
+   for(const k of ['shore','river','stream','country','state'])if(v[k].length)out[k]=segments(v[k]);
+   return out
+  });
+  for(const e of [image,shape])if(e)e.last=frameId;
+  // Un relief sans ses rivages vaut mieux que rien quand le service des traits tarde.
+  const drawn=needImage?image?.state==='ok'&&(!needShape||shape?.state==='ok'||shape?.state==='ko'||now-image.ready>1800):shape?.state==='ok';
+  const settled=drawn&&(!needShape||shape?.state==='ok'||shape?.tries>2);
+  return {t,image:image?.value,shape:shape?.value,drawn,settled,failed:needImage&&image?.state==='ko'&&image.tries>2||!needImage&&shape?.state==='ko'&&shape.tries>2,since:Math.max(needImage?image?.ready||0:0,shape?.ready||0)}
+ }
+ const limit=()=>EOX[scene.style]?14:10;
+ function prune(){
+  for(const [map,max,drop] of [[images,EOX[scene.style]?420:150,e=>e.value&&gl.deleteTexture(e.value)],[shapes,150,e=>e.value&&Object.values(e.value).forEach(free)],[meshes,900,free]]){
+   if(map.size<=max)continue;
+   for(const [k,e] of [...map].filter(([,e])=>e.last<frameId&&e.state!=='load').sort((a,b)=>a[1].last-b[1].last).slice(0,map.size-max)){drop(e);map.delete(k)}
+  }
+ }
+
+ let view,size,ratio;
+ const use=(p,alpha=1)=>{gl.useProgram(p.p);gl.uniform4fv(p.u.view,view);gl.uniform1f(p.u.alpha,alpha)};
+ function paintArea(o,{kind,wet=0,row=0,color,texture:t,alpha=1,gain=1}){
+  if(!o)return;use(area,alpha);const u=area.u;gl.uniform1i(u.kind,kind);gl.uniform1i(u.wet,wet);gl.uniform1i(u.row,row);gl.uniform1f(u.gain,gain);
+  if(color)gl.uniform3fv(u.flatColor,hex(color));gl.uniform1i(u.img,0);gl.uniform1i(u.ramp,1);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,rampTexture);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t||rampTexture);
+  gl.bindVertexArray(o.vao);if(o.index)gl.drawElements(gl.TRIANGLES,o.count,gl.UNSIGNED_SHORT,0);else gl.drawArrays(gl.TRIANGLES,0,o.count)
+ }
+ function paintLines(o,look,near,{alpha=1,dash=0}={}){
+  if(!o||!look)return;const [color,thin,wide=thin]=look;use(stroke,alpha*(look.length>3?look[3]:1));
+  gl.uniform2fv(stroke.u.size,size);gl.uniform1f(stroke.u.width,(thin+(wide-thin)*near)*ratio);gl.uniform1f(stroke.u.dash,dash*ratio);gl.uniform3fv(stroke.u.flatColor,hex(color));
+  gl.bindVertexArray(o.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,o.count)
+ }
+ function atlasShape(){
+  const {style,world,proj}=scene,full=world&&style!=='relief'&&!EOX[style],fills=LOOKS[style]?.fills;
+  if(EOX[style]&&!world)return null;
+  const key='atlas@'+scene.id+(full?'+':'')+(fills?'p':'');
+  const e=once(shapes,key,async()=>{
+   const v=await ask('atlas',{proj,full,fills:fills?scene.fills():null}),out={land:v.land.length?surface(v.land,2,v.tint):null,lakes:v.lakes?.length?surface(v.lakes,2):null};
+   for(const k of ['border','grid','sphere','coast','rivers','limit','regions'])if(v[k]?.length)out[k]=segments(v[k]);return out
+  });
+  e.last=1/0;return e.value
+ }
+ // Dessine une image. Répond vrai tant qu’une autre image est nécessaire (fondu en cours).
+ // « finesse » baisse pendant un geste sur une machine lente ; l’image nette revient à l’arrêt.
+ function draw(k,[x,y],W,H,finesse=1){
+  if(!scene||engine===null)return false;
+  frameId++;const screen=Math.min(2,window.devicePixelRatio||1);ratio=screen*finesse;
+  const w=Math.round(W*ratio),h=Math.round(H*ratio);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  size=[w,h];gl.viewport(0,0,w,h);
+  const {S,tx,ty,style,world}=scene,a=S*k,left=tx*k+x,top=ty*k+y;
+  view=[2*a/W,-2*a/H,2*left/W-1,1-2*top/H];
+  const look=LOOKS[style==='relief'&&!world?'reliefQc':style],raster=EOX[style],now=performance.now();
+  gl.disable(gl.SCISSOR_TEST);gl.stencilMask(255);gl.clearColor(0,0,0,0);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.STENCIL_TEST);
+  // 1. Le fond d’ensemble.
+  const whole=grid('globe',()=>{const pos=[],idx=[];if(world)for(let j=0;j<=240;j++)for(const s of [-180,180]){const q=P.at(s,90-.75*j);pos.push(q[0],q[1],0,0);if(j&&s<0){const n=2*j;idx.push(n-2,n-1,n,n-1,n+1,n)}}else{pos.push(-9e3,-9e3,0,0,9e3,-9e3,1,0,-9e3,9e3,0,1,9e3,9e3,1,1);idx.push(0,1,2,1,3,2)}return [pos,idx]});
+  const atlas=atlasShape(),flat=look&&look.land;
+  paintArea(whole,{kind:2,color:world?flat?look.water:'#d7e9ed':'#f0f1ea'});
+  if(world&&flat&&atlas){paintArea(atlas.land,look.fills?{kind:3}:{kind:2,color:look.land});paintArea(atlas.lakes,{kind:2,color:look.water});paintLines(atlas.rivers,look.rivers,0)}
+  const sheets=base();for(const s of sheets)if(s.image.value)paintArea(s.mesh,{kind:0,texture:s.image.value});
+  if(world&&atlas&&look){paintLines(atlas.coast,look.coast,0);paintLines(atlas.border,look.border,0);if(look.grid)paintLines(atlas.grid,look.grid.slice(0,2).concat(look.grid[1],look.grid[2]),0)}
+  // 2. Les tuiles, quand l’écran montre plus que le fond d’ensemble.
+  const km=world?a/6371.0088:a,mid=[(W/2-left)/a,(H/2-top)/a],perTurn=world?a*2*P.maxX:a*28900;
+  const sheetLimit=world?k>1.55:!sheets[1]?.image.value||km*screen>1.15;
+  let list=[],z=0,more=false,all=true,any=false,failed=0;
+  if(raster)z=Math.max(0,Math.min(13,Math.round(Math.log2(perTurn*(style==='sat'?Math.min(1.7,screen):.94)/512))));
+  else{const lat=latitude(mid);z=Math.max(2,Math.min(10,Math.round(Math.log2(km*40075*Math.cos(lat*RAD)/512)+.1)))}
+  if(raster||sheetLimit)list=cover(z,!!raster,[-left/a,-top/a,(W-left)/a,(H-top)/a]);
+  const levels=new Map(),add=(e,alpha)=>{let l=levels.get(e.t.z);if(!l)levels.set(e.t.z,l=new Map());const p=l.get(e.t.key);if(!p||p.alpha<alpha)l.set(e.t.key,{...e,alpha})};
+  for(const t of list){
+   const e=tile(t,true),fade=e.drawn?Math.min(1,(now-e.since)/170):0;
+   if(e.drawn){any=true;add(e,style==='admin'?1:fade);if(fade<1&&style!=='admin')more=true}
+   if(!e.settled&&!e.failed)all=false;if(e.failed)failed++;
+   if(fade<1){
+    // En attendant : les tuiles déjà là, plus grossières ou plus fines.
+    for(let d=1;d<6&&t.z-d>=0;d++){const p=tile(near(t,t.z-d),false);if(p.drawn){add(p,1);break}}
+    for(let i=0;i<4;i++){const p=tile({z:t.z+1,x:2*t.x+(i&1),y:2*t.y+(i>>1),wgs:t.wgs,key:(t.z+1)+'/'+(2*t.x+(i&1))+'/'+(2*t.y+(i>>1))},false);if(p.drawn&&!e.drawn)add(p,1)}
+   }
+  }
+  const zoomed=Math.max(0,Math.min(1,(z-3)/6));
+  gl.enable(gl.STENCIL_TEST);
+  if(!world&&style==='relief'&&atlas?.land&&levels.size){gl.stencilMask(1);gl.stencilFunc(gl.ALWAYS,1,1);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);gl.colorMask(false,false,false,false);paintArea(atlas.land,{kind:2,color:'#ffffff'});gl.colorMask(true,true,true,true)}
+  let rank=0;
+  for(const [,tiles] of [...levels].sort((a,b)=>a[0]-b[0])){
+   rank++;const code=rank<<1,items=[...tiles.values()];
+   gl.stencilMask(254);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+   for(const e of items){
+    const mesh=tileMesh(e.t);
+    if(raster){gl.stencilFunc(gl.ALWAYS,code,255);paintArea(mesh,{kind:0,texture:e.image,alpha:e.alpha,gain:style==='sat'?1.2:1})}
+    else if(style!=='relief'){gl.stencilFunc(gl.ALWAYS,code,255);paintArea(mesh,{kind:2,color:look.land,alpha:e.alpha})}
+    else for(const inside of world?[-1]:[1,0]){
+     if(inside<0)gl.stencilFunc(gl.ALWAYS,code,255);else gl.stencilFunc(gl.EQUAL,code|inside,1);
+     paintArea(mesh,{kind:1,texture:e.image,wet:e.shape?0:3,row:inside<0?0:inside?2:3,alpha:e.alpha})
+    }
+   }
+   if(raster)continue;
+   // Le reste ne déborde pas du morceau que ce niveau vient de couvrir.
+   gl.stencilMask(0);gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);gl.stencilFunc(gl.EQUAL,code,254);
+   if(style==='relief')for(const e of items)if(e.shape?.ice&&e.image)paintArea(e.shape.ice,{kind:1,wet:4,color:'#f3f5f3',texture:e.image,alpha:e.alpha});
+   if(look.fills)paintArea(atlas?.land,{kind:3});
+   // Rivages d’abord, eau ensuite : les coutures entre deux polygones d’eau disparaissent.
+   for(const e of items){const s=e.shape;if(!s)continue;paintLines(s.shore,look.shore,zoomed,e);paintLines(s.stream,look.stream,zoomed,e);paintLines(s.river,look.river,zoomed,e)}
+   if(atlas?.regions)paintLines(atlas.regions,look.regions,zoomed);if(!world&&atlas?.limit)paintLines(atlas.limit,look.limit,zoomed);
+   for(const e of items)if(e.shape?.water)paintArea(e.shape.water,style==='relief'&&world?{kind:1,wet:1,texture:e.image,alpha:e.alpha}:{kind:2,color:look.water,alpha:e.alpha});
+   // Au Québec, la limite de la BDGA suffit : une seconde source la dessinerait en double.
+   if(world||!atlas?.limit||!look.limit)for(const e of items){const s=e.shape;if(!s)continue;paintLines(s.state,look.state,zoomed,{...e,dash:4});paintLines(s.country,look.country,zoomed,e)}
+  }
+  gl.disable(gl.STENCIL_TEST);gl.stencilMask(255);
+  // Service des traits en panne : les frontières d’ensemble restent visibles par-dessus le relief.
+  if(world&&!raster&&atlas&&[...levels.values()].some(l=>[...l.values()].some(e=>!e.shape)))paintLines(atlas.border,look.border,0);
+  if(world&&atlas){if(look?.grid)paintLines(levels.size?atlas.grid:null,[look.grid[0],look.grid[1],look.grid[1],.3],0);paintLines(atlas.sphere,['#8bb6c2',1.2],0)}
+  gl.bindVertexArray(null);prune();
+  credited=levels.size>0;complete=!busy&&all&&!more&&(!sheets.length||sheets.every(s=>s.image.state!=='load'));
+  scene.failed=list.length>0&&failed>=list.length*.6;scene.waiting=raster?!any:sheets.length>0&&sheets.some(s=>s.image.state==='load')||flat&&!atlas;
+  scene.broken=sheets.some(s=>s.image.state==='ko'&&s.image.tries>2);
+  if(!complete&&!more){clearTimeout(scene.timer);scene.timer=setTimeout(wake,busy?900:400)}
+  return more
+ }
+ // Latitude approximative d’un point du plan, assez précise pour choisir le niveau de détail.
+ function latitude([X,Y]){
+  const pole=scene.world?0:P.at(-68.5,90)[1],goal=scene.world?Y:Math.hypot(X,Y-pole)+pole;let lo=scene.world?-90:30,hi=scene.world?90:80;
+  for(let i=0;i<16;i++){const m=(lo+hi)/2;if(P.at(scene.world?0:-68.5,m)[1]>goal)lo=m;else hi=m}
+  return (lo+hi)/2
+ }
+ return {canvas,draw,
+  set(s,hooks){clearTimeout(scene?.timer);const id=s.proj.type+(s.proj.centre??'');if(scene?.id!==id){P=plan(s.proj);if(meshes.has('globe')){free(meshes.get('globe'));meshes.delete('globe')}}scene={...s,id};wake=hooks.wake;lost=hooks.lost},
+  get state(){return {detail:credited,complete,failed:scene?.failed,waiting:scene?.waiting,broken:scene?.broken}},
+  retry(){for(const map of [images,shapes])for(const [k,e] of map)if(e.state==='ko')map.delete(k)}
+ }
+}

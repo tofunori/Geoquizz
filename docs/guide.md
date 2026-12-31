@@ -126,11 +126,13 @@ La [proposition nº 1](https://github.com/tofunori/Geoquizz/pull/1) regroupe les
 - **Évaluation.** En cas de coupure, garde la page ouverte et réessaie avant la clôture. Seules les réponses reçues par le serveur sont comptées.
 - **ChatGPT.** Le [guide du connecteur](https://github.com/tofunori/Geoquizz/blob/e1807e7740155dc00c1e49c9c4099e4f7689df06/docs/connecteur-chatgpt.md) explique comment créer, réviser et publier un quiz en direct. Les évaluations notées restent séparées.
 - **Test à 25.** Sur une instance locale isolée au port 8787, utilise les identifiants fictifs des tests du connecteur. Installe Chromium via `npx playwright install chromium` ou indique son exécutable dans `CHROMIUM_PATH`. Lance `node tests/classe.cjs` pour simuler la partie, le bilan et une remise avec sauvegarde retardée. Le réseau de la salle reste à tester sur place.
+- **Portrait de classe, carte projetée.** La carte utilise la carte graphique de l’ordinateur. Sans elle, elle revient à l’ancienne carte. Ajoute `?rendu=gpu` à l’adresse pour forcer le nouveau moteur pendant un essai. `npm run test:carte` vérifie la position des terres, des mers et des étiquettes, le zoom et ce repli.
 
 ## Sources des données
 
 - Fonds de carte et silhouettes de la démo — Natural Earth via [world-atlas](https://github.com/topojson/world-atlas), projections avec [D3 Geo](https://d3js.org/d3-geo).
 - Élévations — Mapzen, [Terrain Tiles sur AWS](https://registry.opendata.aws/terrain-tiles/).
+- Portrait de classe projeté — côtes, eau et frontières détaillées d’[OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, © contributeurs OpenStreetMap. Triangulation avec [earcut](https://github.com/mapbox/earcut) (ISC).
 - Images — [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/). Contient des données Copernicus Sentinel modifiées.
 - Population — Banque mondiale, population de 2023 et densité de 2022. ONU, *World Population Prospects 2019*.
 - Normales climatiques de 1991 à 2020 — Environnement et Changement climatique Canada, OMM, NOAA et Observatoire national d’Athènes. La démo reprend les températures mensuelles de Kuujjuaq fournies par ECCC.
