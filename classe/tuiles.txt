@@ -5,15 +5,36 @@ const SIZE=512,json={},triangles=earcut.default||earcut;
 const load=url=>json[url]||=fetch(url).then(r=>{if(!r.ok)throw Error(url);return r.json()}).catch(e=>{delete json[url];throw e});
 const within=ms=>AbortSignal.timeout(ms);
 
+// Altitudes d’une tuile PNG (256 × 256, 8 bits par canal), lues sans passer par un canevas : pour freiner le pistage,
+// certains navigateurs brouillent la lecture des images, et un écart de 1 sur le rouge vaut 256 m.
+async function heights(buf){
+ const v=new DataView(buf),kind=v.getUint8(25),n=kind===6?4:3,parts=[];
+ if(v.getUint32(16)!==256||v.getUint32(20)!==256||v.getUint8(24)!==8||kind!==2&&kind!==6||v.getUint8(28))throw Error('Relief');
+ for(let i=8;i<buf.byteLength;i+=12+v.getUint32(i))if(v.getUint32(i+4)===0x49444154)parts.push(new Uint8Array(buf,i+8,v.getUint32(i)));
+ const raw=new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+ const row=256*n,h=new Float32Array(65536);let now=new Uint8Array(row),above=new Uint8Array(row);
+ if(raw.length!==256*(row+1))throw Error('Relief');
+ for(let j=0,p=0;j<256;j++){
+  const filter=raw[p++];
+  for(let i=0;i<row;i++){
+   const a=i<n?0:now[i-n],b=above[i],c=i<n?0:above[i-n];let guess=0;
+   if(filter===1)guess=a;else if(filter===2)guess=b;else if(filter===3)guess=a+b>>1;
+   else if(filter===4){const l=Math.abs(b-c),u=Math.abs(a-c),d=Math.abs(a+b-2*c);guess=l<=u&&l<=d?a:u<=d?b:c}
+   now[i]=raw[p++]+guess
+  }
+  for(let i=0;i<256;i++)h[j*256+i]=now[i*n]*256+now[i*n+1]+now[i*n+2]/256-32768;
+  [now,above]=[above,now]
+ }
+ return h
+}
 async function relief({z,x,y}){
- const canvas=new OffscreenCanvas(SIZE,SIZE),ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const d=new Uint8ClampedArray(4*SIZE*SIZE),h=new Float32Array(SIZE*SIZE),frame=tileFrame(z,x,y),last=SIZE-1;
  await Promise.all([0,1,2,3].map(async i=>{
   const dx=i&1,dy=i>>1,r=await fetch('/classe/relief/'+(z+1)+'/'+(2*x+dx)+'/'+(2*y+dy),{signal:within(15000)});
   if(!r.ok)throw Error('Relief');
-  ctx.drawImage(await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),dx*256,dy*256)
+  const part=await heights(await r.arrayBuffer());
+  for(let j=0;j<256;j++)h.set(part.subarray(j*256,j*256+256),(j+dy*256)*SIZE+dx*256)
  }));
- const d=ctx.getImageData(0,0,SIZE,SIZE).data,h=new Float32Array(SIZE*SIZE),frame=tileFrame(z,x,y),last=SIZE-1;
- for(let i=0,p=0;i<h.length;i++,p+=4)h[i]=d[p]*256+d[p+1]+d[p+2]/256-32768;
  for(let j=0;j<SIZE;j++){
   // Lumière du nord-ouest à 45°. L’exagération diminue quand on s’approche.
   const metres=40075016*Math.cos(frame.lat((j+.5)/SIZE)*RAD)/(SIZE*2**z),force=1.9*(metres/200)**.42/metres;

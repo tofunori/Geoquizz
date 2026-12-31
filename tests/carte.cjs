@@ -1,6 +1,6 @@
 // Carte projetée du portrait de classe (/classe/prof) : moteur graphique, zoom, points et repli en SVG.
 // Uniquement avec une instance locale de Wrangler. Les tuiles externes sont bloquées : le test ne dépend pas du réseau.
-const assert=require('node:assert/strict'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),zlib=require('node:zlib'),{chromium}=require('playwright');
 const base=process.env.BASE||'http://127.0.0.1:8787';
 const land=[['Limousin',1.4,46],['Chicago',-88.5,41],['Brésil',-52,-10],['Sahara',5,24],['Sibérie',95,62],['Australie',134,-25]];
 const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Indien',80,-25],['Baffin',-66,73]];
@@ -35,6 +35,27 @@ const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Ind
   return {n:all.length,dots:dots.length,worst:Math.max(0,...all.map(a=>Math.min(1e6,...dots.map(d=>Math.hypot(d[0]-a[0],d[1]-a[1])))))}
  });
  const world=async(p,style)=>{if(style){await p.click('.opts summary');await p.selectOption('#prof-style',style);await p.keyboard.press('Escape')}await p.waitForTimeout(900)};
+ // Altitudes : une tuile connue, écrite avec les cinq filtres du format PNG, doit revenir au mètre près.
+ const altitudes=async()=>{
+  const code=await(await fetch(base+'/classe/tuiles.js')).text();
+  assert.ok(!code.includes('getImageData'),'un navigateur protégé contre le pistage brouille la lecture d’un canevas');
+  const heights=new Function('self',code+';return heights')({}),W=768,rgb=Buffer.alloc(256*W),raw=Buffer.alloc(256*(W+1));
+  const height=(i,j)=>-9000+((i*131+j*977)%4800)*3.75;
+  for(let j=0;j<256;j++)for(let i=0;i<256;i++){const v=(height(i,j)+32768)*256;rgb.set([v>>16,v>>8&255,v&255],j*W+3*i)}
+  for(let j=0;j<256;j++){const f=raw[j*(W+1)]=j%5;for(let i=0;i<W;i++){
+   const at=(x,y)=>x<0||y<0?0:rgb[y*W+x],a=at(i-3,j),b=at(i,j-1),c=at(i-3,j-1),q=a+b-c,near=[a,b,c].sort((m,n)=>Math.abs(q-m)-Math.abs(q-n))[0];
+   raw[j*(W+1)+1+i]=rgb[j*W+i]-[0,a,b,a+b>>1,near][f]}}
+  const chunk=(type,data)=>{const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length);b.write(type,4);data.copy(b,8);return b};
+  const head=Buffer.from([0,0,1,0,0,0,1,0,8,2,0,0,0]),z=zlib.deflateSync(raw),png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',z.subarray(0,5000)),chunk('IDAT',z.subarray(5000)),chunk('IEND',Buffer.alloc(0))]);
+  const h=await heights(new Uint8Array(png).buffer);
+  for(let j=0;j<256;j++)for(let i=0;i<256;i++)assert.equal(h[j*256+i],height(i,j),`altitude en ${i}, ${j}`);
+  console.log('Altitudes : exactes')
+ };
+ // Lieu au centre de la carte, et agrandissement.
+ const middle=p=>p.evaluate(()=>{
+  const box=document.querySelector('#screen'),W=box.clientWidth,H=box.clientHeight,t=box.querySelector('svg>g').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number);
+  return {W,k:t[2],at:d3.geoEqualEarth().fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'}).invert([(W/2-t[0])/t[2],(H/2-t[1])/t[2]])}
+ });
  const engine=async()=>{
   const p=await open('?rendu=gpu');await world(p,'outline');
   assert.equal(await p.locator('#screen .fond-gl').count(),1,'le moteur graphique est actif');
@@ -47,6 +68,10 @@ const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Ind
   assert.ok(await check('vue d’ensemble')>=8);
   await zoomTo(p,land[0],4);assert.ok(await check('France agrandie')>=1);
   let d=await drift(p);assert.ok(d.worst<1.5,`points décalés de ${d.worst} px après le zoom`);
+  // Plein écran : la carte grandit, le lieu et l’agrandissement restent.
+  const seen=await middle(p);await p.setViewportSize({width:1440,height:860});await p.waitForFunction(w=>document.querySelector('#screen').clientWidth!==w,seen.W);await p.waitForTimeout(400);
+  const kept=await middle(p);assert.ok(seen.k>1.5&&Math.abs(kept.k-seen.k)<.01&&Math.hypot(kept.at[0]-seen.at[0],kept.at[1]-seen.at[1])<.1,`vue perdue : ${JSON.stringify([seen,kept])}`);
+  d=await drift(p);assert.ok(d.worst<1.5,`points décalés de ${d.worst} px après le changement de taille`);
   await p.click('#resetMap');await still(p);
   // Pendant le geste : les points suivent sans être refaits, et le fond SVG reste vide.
   const [[,X,Y]]=await expected(p,[['Québec',-71.2,46.8]]);await p.mouse.move(X,Y);await p.mouse.down();
@@ -64,5 +89,5 @@ const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Ind
   await zoomTo(p,['Québec',-71.2,46.8],3);const d=await drift(p);assert.ok(d.worst<1.5,`points décalés de ${d.worst} px en SVG`);
   assert.deepEqual(p.errors,[]);await p.close();console.log('Sans carte graphique : carte SVG, zoom et points OK')
  };
- try{await Promise.all([engine(),fallback()])}finally{await browser.close()}
+ try{await Promise.all([altitudes(),engine(),fallback()])}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

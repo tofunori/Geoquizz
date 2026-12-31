@@ -532,7 +532,10 @@ function chart(box,view,onPick,styleSelect){
  const glide=()=>calm&&!onPick?svg.transition().duration(320).ease(d3.easeCubicOut):svg;
  // Les points apparaissent un à un la première fois seulement, pas quand la fenêtre change de taille.
  refresh(onPick||entering);entering=false;
- return {view,go:t=>svg.call(zoom.transform,t),refresh,scale:f=>glide().call(zoom.scaleBy,f),reset:()=>glide().call(zoom.transform,d3.zoomIdentity),set(a,center=false){pt=a;if(center&&pt){let [x,y]=marker(a,project),f=view==='monde'?4:Math.min(12,3.1/project.ppk);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))}refresh(false)}}
+ return {view,go:t=>svg.call(zoom.transform,t),refresh,scale:f=>glide().call(zoom.scaleBy,f),reset:()=>glide().call(zoom.transform,d3.zoomIdentity),
+  where:()=>k>1.001?{k,at:project.invert([(W/2-shift[0])/k,(H/2-shift[1])/k])}:null,
+  look({k:f,at}){const [x,y]=project(at);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))},
+  set(a,center=false){pt=a;if(center&&pt){let [x,y]=marker(a,project),f=view==='monde'?4:Math.min(12,3.1/project.ppk);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))}refresh(false)}}
 }
 
 function zoomButtons(){return '<div class="pin-tools"><button type="button" class="minor" id="more" aria-label="Zoom avant">+</button><button type="button" class="minor" id="less" aria-label="Zoom arrière">−</button><button type="button" class="minor" id="resetMap" aria-label="Recentrer la carte" title="Recentrer">↺</button></div>'}
@@ -1155,7 +1158,11 @@ function updateView(redraw,trace=false){
  charts();detail();
  $('#select').innerHTML='<option value="">Choisir un prénom</option>'+firstNames().map(o=>'<option value="'+esc(o.id)+'">'+esc(o.nom)+'</option>').join('');
  $('#select').value=chosen;
- if(redraw||!activeMap||activeMap.view!==view)activeMap=chart($('#screen'),view,null,$('#prof-style'));else activeMap.refresh(trace)
+ if(redraw||!activeMap||activeMap.view!==view){
+  // Plein écran ou fenêtre redimensionnée : garder l’endroit et le zoom choisis.
+  const seen=activeMap?.view===view?activeMap.where():null;
+  activeMap=chart($('#screen'),view,null,$('#prof-style'));if(seen?.at)activeMap.look(seen)
+ }else activeMap.refresh(trace)
 }
 // Prénoms en ordre alphabétique. Un numéro s’ajoute seulement quand deux personnes ont le même.
 function firstNames(){
