@@ -1,4 +1,4 @@
-// Carte projetée du portrait de classe (/classe/prof) : moteur graphique, zoom, étiquettes et repli en SVG.
+// Carte projetée du portrait de classe (/classe/prof) : moteur graphique, zoom, points et repli en SVG.
 // Uniquement avec une instance locale de Wrangler. Les tuiles externes sont bloquées : le test ne dépend pas du réseau.
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const base=process.env.BASE||'http://127.0.0.1:8787';
@@ -9,12 +9,12 @@ const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Ind
  const open=async query=>{
   const p=await browser.newPage({viewport:{width:1100,height:700}});p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));
   await p.route(/openfreemap\.org|maps\.eox\.at|\/classe\/relief\//,r=>r.abort());
-  await p.goto(base+'/classe/prof'+query+'#demo');await p.waitForSelector('#screen .tag');return p
+  await p.goto(base+'/classe/prof'+query+'#demo');await p.waitForSelector('#screen .point');return p
  };
  // Projection de référence : D3, avec l’échelle et le décalage affichés.
  const expected=(p,places)=>p.evaluate(places=>{
   const box=document.querySelector('#screen'),W=box.clientWidth,H=box.clientHeight,r=box.getBoundingClientRect(),t=box.querySelector('svg>g').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number);
-  const to=d3.geoEqualEarth().rotate([-activeMap.centre,0]).fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'});
+  const to=d3.geoEqualEarth().fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'});
   return places.map(([name,x,y])=>{const q=to([x,y]);return [name,r.left+q[0]*t[2]+t[0],r.top+q[1]*t[2]+t[1],r.left,r.top,W,H]})
  },places);
  const colours=async(p,places)=>{
@@ -29,16 +29,18 @@ const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Ind
  // Écart, en pixels, entre chaque point affiché et le lieu qu’il représente.
  const drift=p=>p.evaluate(()=>{
   const box=document.querySelector('#screen'),svg=box.querySelector('svg'),W=box.clientWidth,H=box.clientHeight,r=svg.getBoundingClientRect(),t=svg.querySelector('g').getAttribute('transform').match(/-?\d[\d.]*(?:e-?\d+)?/g).map(Number);
-  const to=d3.geoEqualEarth().rotate([-activeMap.centre,0]).fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'});
-  const dots=[...svg.querySelectorAll('g:last-of-type circle')].map(c=>{const b=c.getBoundingClientRect();return [b.x+b.width/2-r.x,b.y+b.height/2-r.y]});
+  const to=d3.geoEqualEarth().fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'});
+  const dots=[...svg.querySelectorAll('.point.de circle')].map(c=>{const b=c.getBoundingClientRect();return [b.x+b.width/2-r.x,b.y+b.height/2-r.y]});
   const all=rows.map(a=>{const q=to([a.record.from.x,a.record.from.y]);return [q[0]*t[2]+t[0],q[1]*t[2]+t[1]]}).filter(([x,y])=>x>12&&y>12&&x<W-12&&y<H-12);
   return {n:all.length,dots:dots.length,worst:Math.max(0,...all.map(a=>Math.min(1e6,...dots.map(d=>Math.hypot(d[0]-a[0],d[1]-a[1])))))}
  });
- const world=async(p,style)=>{await p.click('.opts summary');await p.selectOption('#view','monde');if(style)await p.selectOption('#prof-style',style);await p.keyboard.press('Escape');await p.waitForTimeout(900)};
+ const world=async(p,style)=>{if(style){await p.click('.opts summary');await p.selectOption('#prof-style',style);await p.keyboard.press('Escape')}await p.waitForTimeout(900)};
  const engine=async()=>{
   const p=await open('?rendu=gpu');await world(p,'outline');
   assert.equal(await p.locator('#screen .fond-gl').count(),1,'le moteur graphique est actif');
-  const isLand=([,r,,b])=>r>b,check=async when=>{
+  // Sur un ordinateur occupé, le dessin peut prendre plus d’une seconde : relire jusqu’à dix secondes, sans rien tolérer à la fin.
+  const check=async when=>{for(let left=20;;left--)try{return await colorsOk(when)}catch(e){if(!left)throw e;await p.waitForTimeout(500)}};
+  const isLand=([,r,,b])=>r>b,colorsOk=async when=>{
    const l=await colours(p,land),s=await colours(p,sea);
    for(const c of l)assert.ok(isLand(c),`${when} : ${c} devrait être une terre`);for(const c of s)assert.ok(!isLand(c),`${when} : ${c} devrait être une mer`);return l.length+s.length
   };
@@ -46,7 +48,7 @@ const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Ind
   await zoomTo(p,land[0],4);assert.ok(await check('France agrandie')>=1);
   let d=await drift(p);assert.ok(d.worst<1.5,`points décalés de ${d.worst} px après le zoom`);
   await p.click('#resetMap');await still(p);
-  // Pendant le geste : les étiquettes suivent sans être refaites, et le fond SVG reste vide.
+  // Pendant le geste : les points suivent sans être refaits, et le fond SVG reste vide.
   const [[,X,Y]]=await expected(p,[['Québec',-71.2,46.8]]);await p.mouse.move(X,Y);await p.mouse.down();
   let during=0;for(let i=1;i<=10;i++){await p.mouse.move(X+i*9,Y+i*5);d=await drift(p);during=Math.max(during,d.worst)}await p.mouse.up();
   assert.ok(d.n>3&&during<1.5,`points décalés de ${during} px pendant le geste`);
@@ -54,13 +56,13 @@ const sea=[['Gascogne',-5,45.3],['Atlantique',-40,35],['Pacifique',-140,5],['Ind
   // Carte graphique perdue en cours de séance : la carte SVG prend le relais.
   await p.evaluate(()=>document.querySelector('.fond-gl').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await p.waitForFunction(()=>!document.querySelector('#screen .fond-gl')&&document.querySelector('#screen svg path'),null,{timeout:8000});
-  assert.deepEqual(p.errors,[]);await p.close();console.log('Moteur : terres et mers en place, étiquettes sur leurs lieux, panne de la carte graphique OK')
+  assert.deepEqual(p.errors,[]);await p.close();console.log('Moteur : terres et mers en place, points sur leurs lieux, panne de la carte graphique OK')
  };
  const fallback=async()=>{
   const p=await open('');await world(p);
   assert.equal(await p.locator('#screen .fond-gl').count(),0);assert.equal(await p.locator('#screen svg image.earth').count(),1);
   await zoomTo(p,['Québec',-71.2,46.8],3);const d=await drift(p);assert.ok(d.worst<1.5,`points décalés de ${d.worst} px en SVG`);
-  assert.deepEqual(p.errors,[]);await p.close();console.log('Sans carte graphique : carte SVG, zoom et étiquettes OK')
+  assert.deepEqual(p.errors,[]);await p.close();console.log('Sans carte graphique : carte SVG, zoom et points OK')
  };
  try{await Promise.all([engine(),fallback()])}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

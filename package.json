@@ -12,6 +12,7 @@
     "test:securite": "node tests/securite.mjs",
     "test:seance1": "node tests/seance1.mjs",
     "test:carte": "node tests/carte.cjs",
+    "test:portrait": "node tests/portrait.cjs",
     "test:zones": "node tests/zones.mjs",
     "test:affichage": "node tests/affichage.js",
     "test:reseau": "node tests/reseau.cjs"

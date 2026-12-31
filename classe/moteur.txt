@@ -120,7 +120,9 @@ void main(){float d=length(vec2(at.x-clamp(at.x,0.,len),at.y));float a=clamp(wid
  // Fonds d’ensemble, toujours présents sous les tuiles.
  async function bitmap(url){
   if(url.startsWith('data:')){const img=new Image();img.src=url;await img.decode();return img}
-  const r=await fetch(url);if(!r.ok)throw Error('Fond');return createImageBitmap(await r.blob())
+  const r=await fetch(url);if(!r.ok)throw Error('Fond');
+  // Sans cette option, le bord fondu du relief du sud du Québec devient une bande sombre.
+  return createImageBitmap(await r.blob(),{premultiplyAlpha:'none'})
  }
  function base(){
   const {style,world,proj}=scene;

@@ -83,7 +83,7 @@ const frenchNames={"New York City":"New York","Saint Petersburg":"Saint-Pétersb
 let mainNames,local=new Set();
 const mainCities=[['Trois-Rivières',-72.55,46.35],['Québec',-71.21,46.81],['Montréal',-73.57,45.51],['Rimouski',-68.52,48.45],['Gaspé',-64.48,48.83],['Saguenay',-71.05,48.43],['Sherbrooke',-71.89,45.4],['Rouyn-Noranda',-79.02,48.24],['Kuujjuaq',-68.4,58.1],['Chibougamau',-74.37,49.92],['Sept-Îles',-66.38,50.21],['Gatineau',-75.72,45.48],['Shawinigan',-72.75,46.56],['Drummondville',-72.49,45.88],['Victoriaville',-71.96,46.06],['Baie-Comeau',-68.15,49.22],['Matane',-67.53,48.85],['La Tuque',-72.78,47.44],['Val-d’Or',-77.79,48.1],['Sorel-Tracy',-73.12,46.04],['Joliette',-73.44,46.02],['Alma',-71.65,48.55],['Percé',-64.22,48.52],['Kuujjuarapik',-77.76,55.27],['Radisson',-77.62,53.79]];
 mainNames=new Set(mainCities.map(c=>norm(c[0])));
-let namesOn=true,viewChoice='',demo=false;
+let namesOn=true,viewChoice='monde',demo=false;
 const samples=[
 ['Émile',0,'Kyoto',135.77,35.01,'Je voudrais suivre les sentiers qui relient les temples dans les collines de Kyoto.','J’ai eu une prof d’histoire passionnante et je veux donner ce goût à mon tour.'],
 ['Léa',1,'Reykjavík',-21.94,64.15,'Je rêve de voir les champs de lave au lever du jour.','J’aime raconter le passé avec des cartes et des photos d’époque.'],
@@ -190,32 +190,6 @@ function tilePixels(style,z,x,y){
  if(tileCache.size>=96)tileCache.delete(tileCache.keys().next().value);
  tileCache.set(url,promise);return promise
 }
-// Carte des trajets : une ligne qui traverse le bord de la carte semble brisée. On choisit donc le méridien
-// central qui coupe le moins de trajets. À égalité, Greenwich, sinon le plus proche de 72° O.
-function framing(step=mode){
- const side=v=>(v+540)%360-180,crossing=c=>rows.filter(({record:{from:a,to:b}})=>Math.abs(side(a.x-c)-side(b.x-c))>180).length;
- let best={centre:0,cut:step<3?0:crossing(0)};
- for(let i=0;best.cut&&i<=80;i++){const centre=-72+(i%2?-1:1)*Math.ceil(i/2),cut=crossing(centre);if(cut<best.cut)best={centre,cut}}
- return best
-}
-// En projection Equal Earth, x est proportionnel à la longitude sur chaque parallèle :
-// recentrer le relief revient à décaler chacune de ses lignes.
-const reliefs=new Map();
-function relief(centre){
- if(!centre)return Promise.resolve('/classe/terre-1.webp');
- if(!reliefs.has(centre))reliefs.set(centre,(async()=>{
-  const img=new Image();img.src='/classe/terre-1.webp';await img.decode();
-  const c=document.createElement('canvas'),w=c.width=img.naturalWidth,h=c.height=img.naturalHeight,ctx=c.getContext('2d');
-  const ee=d3.geoEqualEarth().scale(1).translate([0,0]),maxX=ee([180,0])[0],maxY=ee([0,-90])[1];
-  for(let y=0;y<h;y++){
-   const lat=ee.invert([0,(2*(y+.5)/h-1)*maxY])[1],full=w*ee([180,lat])[0]/maxX,left=(w-full)/2,moved=full*-centre/360;
-   ctx.drawImage(img,left+full-moved,y,moved-1,1,left,y,moved+1,1);
-   ctx.drawImage(img,left+1,y,full-moved-1,1,left+moved,y,full-moved,1)
-  }
-  return c.toDataURL('image/webp',.92)
- })().catch(e=>{reliefs.delete(centre);throw e}));
- return reliefs.get(centre)
-}
 async function raster(style,view,project,W,H,k,[dx,dy],alive){
  const globe=view==='monde',sat=style==='sat';
  const ratio=Math.min(1.65,Math.max(1.15,window.devicePixelRatio||1),Math.sqrt(1300000/(W*H)));
@@ -280,10 +254,10 @@ function chart(box,view,onPick,styleSelect){
  let goal=d3.zoomIdentity,rest,frame=0,clock=0,stale=false,laidOut={k:1,x:0,y:0,at:0},followers=[],located,seen=[],pace=16,finesse=1,lastMove=0;
  const svg=d3.select(box).html('').append('svg').attr('viewBox',[0,0,W,H]).attr('aria-label','Carte interactive').attr('role','img');
  const draw=svg.append('g'),base=draw.append('g'),lines=draw.append('g'),labels=svg.append('g');
- const {centre}=view==='monde'&&!onPick?framing():{centre:0},worldMap=view==='monde';
+ const worldMap=view==='monde';
  // L’écran du prof passe par le moteur graphique. Sans WebGL, et pour le formulaire de secours, le fond reste en SVG.
  const gpu=!onPick&&typeof mapEngine==='function'?mapEngine():null;
- const project=view==='monde'?d3.geoEqualEarth().rotate([-centre,0]).fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'}):quebecLambert(W,H,view==='sud',!onPick&&!viewChoice?rows.map(a=>a.record.from):[]);
+ const project=view==='monde'?d3.geoEqualEarth().fitExtent([[8,6],[W-8,H-6]],{type:'Sphere'}):quebecLambert(W,H,view==='sud',onPick?[]:rows.map(a=>a.record.from).filter(southern));
  box.classList.toggle('gpu',!!gpu);if(gpu)box.prepend(gpu.canvas);
  const path=d3.geoPath(view==='monde'?project:null).digits(2);
  function geo(a,fill,stroke,sw){return base.append('path').datum(a).attr('d',path).attr('fill',fill).attr('stroke',stroke).attr('stroke-width',sw).attr('vector-effect','non-scaling-stroke')}
@@ -299,7 +273,7 @@ function chart(box,view,onPick,styleSelect){
   geo(d3.geoGraticule().step([30,30])(),'none','#5a9097',.62).attr('opacity',.41);
   if(!data.borders)data.borders=topojson.mesh(data.atlas,data.atlas.objects.countries,(a,b)=>a!==b);
   land=geo(data.borders,'none','#526f6d',.74).attr('opacity',.75);
-  if(centre)relief(centre).then(url=>surface.attr('href',url),missing);else surface.attr('href','/classe/terre-1.webp');
+  surface.attr('href','/classe/terre-1.webp');
  }else qcBackdrop(base,project);
  const layer=draw.insert('g',()=>lines.node()).attr('class','alternate').attr('pointer-events','none');
  box.dataset.fond='relief';box.removeAttribute('aria-busy');
@@ -318,7 +292,7 @@ function chart(box,view,onPick,styleSelect){
  function gpuStyle(style){
   const [ox,oy]=worldMap?project.translate():project.grid(0,0);
   requested=current=classStyle=style;box.dataset.fond=style;
-  gpu.set({style,world:worldMap,proj:worldMap?{type:'ee',centre}:{type:'lambert'},S:worldMap?project.scale():project.ppk,tx:ox,ty:oy,
+  gpu.set({style,world:worldMap,proj:worldMap?{type:'ee',centre:0}:{type:'lambert'},S:worldMap?project.scale():project.ppk,tx:ox,ty:oy,
    fills:()=>{if(!worldMap)return regionColors.map(i=>regionPalette[i]);const list=[];for(const {fill,shape} of data.fullPaint||=colourCountries(data.atlas,world))for(const f of shape.features)list[world.features.indexOf(f)]=fill;return list}
   },{wake:tick,lost:()=>{if(svg.node().isConnected)updateView(true)}});
   tick()
@@ -399,6 +373,8 @@ function chart(box,view,onPick,styleSelect){
  const follow=(node,x,y)=>followers.push([node.node?node.node():node,(x-shift[0])/k,(y-shift[1])/k]);
  zoom.on('end.tiles',()=>{if(external(requested)&&!gpu){clearTimeout(timer);timer=setTimeout(()=>{if(svg.node().isConnected)setStyle(requested)},155)}});
  svg.call(zoom).on('dblclick.zoom',null);
+ // Un clic à côté des points ramène au groupe.
+ if(!onPick)svg.on('click.back',()=>{if(chosen||group)back()});
  const xy=p=>{const q=marker(p,project);return [q[0]*k+shift[0],q[1]*k+shift[1]]};
  function isInside([x,y]){return x>=-1&&y>=-1&&x<=W+1&&y<=H+1}
  const refsLayer=svg.insert('g',()=>labels.node()).attr('class','repères').attr('pointer-events','none');
@@ -413,7 +389,7 @@ function chart(box,view,onPick,styleSelect){
  }
  // Positions des localités dans le plan, calculées une seule fois par carte.
  function towns(){
-  if(!located){located=[];for(const p of places){if(!worldMap&&(p.country!=='Québec'||mainNames.has(p.n)))continue;if(worldMap&&centre&&Math.abs((p.x-centre+540)%360-180)>179.8)continue;if(worldMap&&boroughs.has(p.name))continue;const q=project([p.x,p.y]);located.push([worldMap&&frenchNames[p.name]||p.name,q[0],q[1],p.n])}}
+  if(!located){located=[];for(const p of places){if(!worldMap&&(p.country!=='Québec'||mainNames.has(p.n)))continue;if(worldMap&&boroughs.has(p.name))continue;const q=project([p.x,p.y]);located.push([worldMap&&frenchNames[p.name]||p.name,q[0],q[1],p.n])}}
   return located
  }
  function references(avoid=[]){
@@ -460,79 +436,75 @@ function chart(box,view,onPick,styleSelect){
    if(pt){let [x,y]=xy(pt);if(!isInside([x,y])){labels.append('text').attr('x',W/2).attr('y',H-18).attr('text-anchor','middle').attr('font-size',14).text('Point hors du cadre');return}follow(labels.append('circle').attr('class','placed-pin').attr('cx',x).attr('cy',y).attr('r',9).attr('fill','#c8105c').attr('stroke','white').attr('stroke-width',3),x,y)}
    return
   }
-  let focus=rows.find(a=>a.id===chosen);
-  const moving=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const spotlight=mode>=3&&!!focus, routeTimes=new Map();
-  const epoch=++generation, showRoutes=play&&moving&&mode>=3;
-  if(mode>=3){
-   // Les arcs gagnent en finesse avec le zoom.
-   project.precision?.(Math.max(.03,.6/k));const route=d3.geoPath(project).digits(k>6?3:2);
-   const ordered=rows.filter(a=>a!==focus);if(focus)ordered.push(focus);
-   const queue=[],stagger=Math.min(126,2600/Math.max(1,rows.length-1));
-   for(const [i,a] of ordered.entries()){
-    const r=a.record,sel=focus===a,stroke=sel?'#c8105c':'#0e2433';
-    const from=[r.from.x,r.from.y],to=[r.to.x,r.to.y];
-    const interp=d3.geoInterpolate(from,to), curve=v=>route({type:'LineString',coordinates:[from,v]});
-    const duration=sel?1140:740+440*interp.distance/Math.PI;
-    const delay=sel?0:i*stagger,animate=showRoutes&&(!focus||sel)&&interp.distance>1e-7;
-    const layer=lines.append('g').attr('class','route'+(sel?' selected':'')).attr('opacity',sel?1:focus?.115:.80);
-    const paint=(col,w,op)=>layer.append('path').attr('fill','none').attr('stroke',col).attr('stroke-width',w).attr('stroke-opacity',op).attr('stroke-linejoin','round').attr('stroke-linecap','round').attr('vector-effect','non-scaling-stroke');
-    const halo=paint('#fffffa',sel?8.4:3.7,sel?.98:.68),line=paint(stroke,sel?4.6:1.95,1);
-    const set=d=>{halo.attr('d',d);line.attr('d',d)};
-    const [x,y]=xy(r.from);
-    if(sel)follow(labels.append('circle').attr('cx',x).attr('cy',y).attr('r',14).attr('fill',stroke).attr('fill-opacity',.24),x,y);
-    follow(labels.append('circle').attr('cx',x).attr('cy',y).attr('r',sel?7:3.7).attr('fill',stroke).attr('stroke','white').attr('stroke-width',sel?2.4:1.2).attr('opacity',focus&&!sel?.18:1),x,y);
-    if(!animate){set(curve(to));continue}
-    const head=layer.append('circle').attr('r',(sel?5.7:3.8)/k).attr('fill',stroke).attr('stroke','#fff').attr('stroke-width',1.7/k).attr('visibility','hidden');
-    queue.push({delay,duration,interp,set,curve,to,head});routeTimes.set(a.id,delay+duration)
-   }
-   if(queue.length){
-    const start=performance.now();
-    const frame=now=>{
-     if(epoch!==generation||!svg.node().isConnected)return;
-     let active=false;
-     for(const q of queue){
-      if(q.done)continue;
-      const progress=(now-start-q.delay)/q.duration;
-      if(progress>=1){q.set(q.curve(q.to));q.head.remove();q.done=true;continue}
-      active=true;if(progress<0)continue;
-      const location=q.interp(d3.easeCubicInOut(progress)),[x,y]=project(location);
-      q.set(q.curve(location));q.head.attr('visibility','visible').attr('cx',x).attr('cy',y)
-     }
-     if(active)requestAnimationFrame(frame)
-    };
-    requestAnimationFrame(frame)
-   }
+  const focus=rows.find(a=>a.id===chosen),party=team(),named=new Set(party.map(a=>a.id)),moving=!matchMedia('(prefers-reduced-motion: reduce)').matches,epoch=++generation;
+  if(focus)trace(focus,play&&moving,epoch);
+  // Un point par lieu et par rôle. Les origines passent dessous, les personnes choisies dessus.
+  const spots=['from','to'].flatMap(side=>{
+   const at=new Map();
+   for(const a of rows){const p=a.record[side],id=p.x+','+p.y,s=at.get(id)||at.set(id,{side,id,p,list:[]}).get(id);s.list.push(a)}
+   return [...at.values()].map(s=>({...s,pos:xy(s.p),on:!party.length||s.list.some(a=>named.has(a.id))})).filter(s=>isInside(s.pos))
+  }).sort((a,b)=>a.on-b.on);
+  const digit=Math.max(12,Math.min(20,Math.round(W/66))),radius={from:Math.max(4.6,Math.min(8,W/180)),to:Math.max(6.6,Math.min(11,W/120))};
+  const near=(s,d)=>spots.filter(o=>o.side===s.side&&Math.hypot(o.pos[0]-s.pos[0],o.pos[1]-s.pos[1])<=d);
+  const choose=s=>{
+   const all=near(s,radius[s.side]),who=all.flatMap(o=>o.list),names=[...new Set(all.map(o=>o.p.name))];
+   if(who.length===1){if(group&&!team().some(a=>a.id===who[0].id))group=null;pick(who[0].id)}
+   else gather({side:s.side,key:'@'+s.id,label:names.length>1?names.length+' lieux voisins':names[0],ids:who.map(a=>a.id)})
+  };
+  const zones=labels.append('g'),callouts=labels.append('g').attr('pointer-events','none'),called=new Map(firstNames().map(o=>[o.id,o.nom]));
+  for(const [i,s] of spots.entries()){
+   const [x,y]=s.pos,on=party.length?s.list.filter(a=>named.has(a.id)).length||s.list.length:s.list.length;
+   // Le nombre s’écrit dans le point seulement quand aucun voisin ne le touche.
+   const alone=on>1&&near(s,digit*1.5).length===1,r=alone?digit*.8:radius[s.side]*(focus&&s.on?1.25:1),act=e=>{e.stopPropagation();choose(s)};
+   follow(zones.append('circle').attr('class','cible').attr('cx',x).attr('cy',y).attr('r',s.side==='to'?22:12).on('click',act),x,y);
+   const g=labels.append('g').attr('class','point '+(s.side==='to'?'vers':'de')+(s.on?'':' efface')).attr('role','button').attr('tabindex',0).attr('aria-label',(s.side==='to'?'Destination : ':'Origine : ')+s.p.name+', '+people(s.list.length)).on('click',act).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act(e)}});
+   g.append('circle').attr('cx',x).attr('cy',y).attr('r',r);
+   if(alone)g.append('text').attr('x',x).attr('y',y+digit*.36).attr('font-size',digit).text(on);
+   if(play&&moving&&!party.length)g.style('opacity',0).transition().delay((s.side==='to'?420:0)+i*14).duration(260).style('opacity',1).on('end',function(){this.style.opacity=''});
+   follow(g,x,y)
   }
-  const callouts=labels.append('g').attr('pointer-events','none');
-  const size=Math.max(13,Math.min(28,Math.floor(W/54))),ht=size+8,zone=$('.scene .pin-tools'),used=zone?.offsetHeight?[{l:zone.offsetLeft-6,t:0,w:W-zone.offsetLeft+6,h:zone.offsetTop+zone.offsetHeight+6}]:[],ctx=document.createElement('canvas').getContext('2d');ctx.font='700 '+size+'px Inter,Arial';
-  const items=rows.map((a,i)=>({a,i,pos:xy(mode===1?a.record.from:a.record.to)})).filter(o=>isInside(o.pos)).sort((a,b)=>a.pos[1]-b.pos[1]);
-  const free=(l,t,w)=>!used.some(u=>u.l<l+w+1&&l<u.l+u.w+1&&u.t<t+ht+1&&t<u.t+(u.h||ht)+1)&&!items.some(({pos:[a,b]})=>a>l-7&&a<l+w+7&&b>t-7&&b<t+ht+7)&&(worldMap||t+ht<H-43||l>136);
-  for(let {a,i,pos:[x,y]} of items){
-   const sel=a===focus,name=a.record.alias,word=name.length>15?name.slice(0,14)+'…':name,w=Math.ceil(ctx.measureText(word).width)+13;
-   let rect;const before=offsets.get(a.id+mode);
+  const size=Math.max(13,Math.min(24,Math.floor(W/58))),ht=size+9,used=[...document.querySelectorAll('.scene>:is(.pin-tools,.cadre)')].filter(e=>e.offsetHeight).map(e=>({l:e.offsetLeft-6,t:0,w:e.offsetWidth+20,h:e.offsetTop-box.offsetTop+e.offsetHeight+6})),ctx=document.createElement('canvas').getContext('2d');ctx.font='700 '+size+'px Inter,Arial';
+  // Un nom se place près de la destination, ou près de l’origine si la destination est hors du cadre.
+  const items=party.map(a=>({a,pos:[a.record.to,a.record.from].map(xy).find(isInside)})).filter(o=>o.pos).sort((a,b)=>a.pos[1]-b.pos[1]),dots=spots.filter(s=>s.on).map(s=>s.pos);
+  const free=(l,t,w)=>!used.some(u=>u.l<l+w+3&&l<u.l+u.w+3&&u.t<t+ht+3&&t<u.t+(u.h||ht)+3)&&!dots.some(([a,b])=>a>l-10&&a<l+w+10&&b>t-9&&b<t+ht+9)&&(worldMap||t+ht<H-43||l>136);
+  for(let {a,pos:[x,y]} of items){
+   const name=called.get(a.id),word=name.length>15?name.slice(0,14)+'…':name,w=Math.ceil(ctx.measureText(word).width)+17;
+   let rect;const before=offsets.get(a.id);
    // Garder l’étiquette du même côté tant qu’elle a de la place : elle ne saute pas à la fin du geste.
    if(before){const l=x+before[0],t=y+before[1];if(l>=3&&t>=3&&l+w<=W-3&&t+ht<=H-3&&free(l,t,w))rect={l,t,w}}
    for(let j=0;j<120&&!rect;j++){
-    const dy=(j%2?1:-1)*Math.ceil(j/2)*(ht+1);
-    for(let dx of (j<5?[13,-w-13]:j<13?[13,-w-13,w+27,-2*w-27]:[13,-w-13,w+30,-2*w-30,2*w+40,-3*w-40])){
+    const dy=(j%2?1:-1)*Math.ceil(j/2)*(ht+1)*(j<3?.55:1);
+    for(let dx of (j<5?[17,-w-17]:j<13?[17,-w-17,w+27,-2*w-27]:[17,-w-17,w+30,-2*w-30,2*w+40,-3*w-40])){
      const l=Math.max(3,Math.min(W-w-3,x+dx)),t=Math.max(3,Math.min(H-ht-3,y+dy-ht/2));
      if(free(l,t,w)){rect={l,t,w};break}
     }
    }
-   const g=labels.append('g').attr('class','tag'+(sel?' active':spotlight?' muted':'')).attr('role','button').attr('aria-label',name).attr('tabindex',0).on('click',e=>{e.stopPropagation();pick(a.id)}).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a.id)}});
-   if(play&&moving&&!spotlight)g.attr('opacity',0).transition().delay(routeTimes.get(a.id)??Math.min(i*28,740)).duration(200).attr('opacity',1);
-   let color=sel?'#c8105c':'#0e2433';
-   follow(g,x,y);
-   if(rect){used.push(rect);const {l,t}=rect;if(Math.abs(t+ht/2-y)<ht*1.6&&Math.abs(l-x)<w+30)offsets.set(a.id+mode,[l-x,t-y]);else offsets.delete(a.id+mode);
-    const leader=callouts.append('line').attr('stroke',color).attr('opacity',spotlight&&!sel?.12:.64).attr('stroke-width',sel?2.2:1.25).attr('x1',x).attr('y1',y).attr('x2',Math.min(l+w,Math.max(l,x))).attr('y2',t+ht/2);
-    follow(leader,x,y);if(routeTimes.has(a.id)&&!spotlight)leader.attr('opacity',0).transition().delay(routeTimes.get(a.id)).duration(200).attr('opacity',.64);
-    g.append('rect').attr('x',l).attr('y',t).attr('width',w).attr('height',ht).attr('rx',4).attr('fill',sel?'#c8105c':'#ffffff').attr('opacity',.97);
-    g.append('text').attr('x',l+6).attr('y',t+ht*.5+size*.34).attr('font-size',size).text(word)
-   }
-   g.append('circle').attr('cx',x).attr('cy',y).attr('r',sel?8:5.4).attr('fill',color).attr('stroke','white').attr('stroke-width',2)
+   if(!rect)continue;
+   used.push(rect);const {l,t}=rect;if(Math.abs(t+ht/2-y)<ht*1.6&&Math.abs(l-x)<w+30)offsets.set(a.id,[l-x,t-y]);else offsets.delete(a.id);
+   if(Math.abs(t+ht/2-y)>ht*.7||l>x+20||l+w<x-20)follow(callouts.append('line').attr('class','fil').attr('x1',x).attr('y1',y).attr('x2',Math.min(l+w,Math.max(l,x))).attr('y2',t+ht/2),x,y);
+   const g=labels.append('g').attr('class','tag').attr('role','button').attr('aria-label',name).attr('tabindex',0).on('click',e=>{e.stopPropagation();pick(a.id)}).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a.id)}});
+   g.append('rect').attr('x',l).attr('y',t).attr('width',w).attr('height',ht).attr('rx',5);
+   g.append('text').attr('x',l+8).attr('y',t+ht*.5+size*.35).attr('font-size',size).text(word);
+   follow(g,x,y)
   }
-  references([...used.map(r=>({h:ht,...r})),...items.map(o=>({l:o.pos[0]-6,t:o.pos[1]-6,w:12,h:12}))]);
+  references([...used.map(r=>({h:ht,...r})),...spots.map(o=>({l:o.pos[0]-9,t:o.pos[1]-9,w:18,h:18}))]);
+ }
+ // Trajet d’une seule personne, par le plus court chemin sur le globe. Il avance de l’origine vers la destination.
+ function trace({record:r},animate,epoch){
+  const from=[r.from.x,r.from.y],to=[r.to.x,r.to.y],interp=d3.geoInterpolate(from,to);
+  if(worldMap)project.precision(Math.max(.03,.6/k));const route=worldMap&&d3.geoPath(project).digits(k>6?3:2);
+  // Sur la carte du Québec, le trajet s’arrête un peu après le bord du cadre.
+  const shape=part=>{
+   if(worldMap)return route({type:'LineString',coordinates:[from,part<1?interp(part):to]});
+   const line=[];for(let i=0;i<=240;i++){const [x,y]=project(interp(part*i/240));line.push(x.toFixed(2)+' '+y.toFixed(2));if(x<-W||x>2*W||y<-H||y>2*H)break}
+   return 'M'+line.join('L')
+  };
+  const layer=lines.append('g').attr('class','route'),[halo,line]=[['#fff',7.4],['#0e2433',3]].map(([col,w])=>layer.append('path').attr('fill','none').attr('stroke',col).attr('stroke-width',w).attr('stroke-linejoin','round').attr('stroke-linecap','round').attr('vector-effect','non-scaling-stroke'));
+  const set=part=>{const d=shape(part);halo.attr('d',d);line.attr('d',d)};
+  if(!animate||interp.distance<1e-7)return set(1);
+  const start=performance.now(),long=600+440*interp.distance/Math.PI;
+  const step=now=>{if(epoch!==generation||!svg.node().isConnected)return;const part=Math.min(1,Math.max(0,(now-start)/long));set(d3.easeCubicInOut(part));if(part<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step)
  }
  if(onPick){
   function placeAt(px,py){
@@ -558,8 +530,9 @@ function chart(box,view,onPick,styleSelect){
   });
  }
  const glide=()=>calm&&!onPick?svg.transition().duration(320).ease(d3.easeCubicOut):svg;
- refresh(true);
- return {view,centre,go:t=>svg.call(zoom.transform,t),lastCount:rows.length,refresh,scale:f=>glide().call(zoom.scaleBy,f),reset:()=>glide().call(zoom.transform,d3.zoomIdentity),set(a,center=false){pt=a;if(center&&pt){let [x,y]=marker(a,project),f=view==='monde'?4:Math.min(12,3.1/project.ppk);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))}refresh(false)}}
+ // Les points apparaissent un à un la première fois seulement, pas quand la fenêtre change de taille.
+ refresh(onPick||entering);entering=false;
+ return {view,go:t=>svg.call(zoom.transform,t),refresh,scale:f=>glide().call(zoom.scaleBy,f),reset:()=>glide().call(zoom.transform,d3.zoomIdentity),set(a,center=false){pt=a;if(center&&pt){let [x,y]=marker(a,project),f=view==='monde'?4:Math.min(12,3.1/project.ppk);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-f*x,H/2-f*y).scale(f))}refresh(false)}}
 }
 
 function zoomButtons(){return '<div class="pin-tools"><button type="button" class="minor" id="more" aria-label="Zoom avant">+</button><button type="button" class="minor" id="less" aria-label="Zoom arrière">−</button><button type="button" class="minor" id="resetMap" aria-label="Recentrer la carte" title="Recentrer">↺</button></div>'}
@@ -1080,7 +1053,7 @@ async function dashboard(){
  if(!window.qrcode)throw Error('Chargement de la carte interrompu. Recharge la page.');
  invite=count.invite;open=count.open;
  layout(head+'<div class="dash"><section class="panel"><h2>Participation</h2><div class="big" id="count">'+count.count+'</div><p id="status"></p><div class="row"><button id="present" class="go">Présenter la carte</button><button id="review" class="minor">Modérer</button><button id="close" class="minor"></button></div><div class="liste"><button id="demo"><strong>Voir la démo</strong><small>25 réponses fictives, rien n’est enregistré.</small></button><button id="export"><strong>Enregistrer les points</strong><small>Fichier GeoJSON privé : prénoms ou pseudonymes, programmes d’études et motivations. Données en ligne conservées jusqu’au 30 avril 2027 inclus.</small></button></div></section>'+
- '<section class="panel"><h2>Lien pour le groupe</h2><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><p class="muted">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p><button id="copy" class="minor">Copier le lien</button></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, appuie sur la flèche droite pour avancer et sur R pour recommencer.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
+ '<section class="panel"><h2>Lien pour le groupe</h2><p>À partager avant le cours. Les étudiants peuvent aussi répondre pendant la projection.</p><div class="sample">'+qr()+'<div><p class="muted">Le lien ouvre le formulaire, puis les résultats groupés. Ne le publie pas sur le Web.</p><button id="copy" class="minor">Copier le lien</button></div></div><input id="url" aria-label="Adresse du formulaire" readonly value="'+esc(publicURL+invite)+'"><p class="muted foot">Après l’envoi, les participants voient les totaux par région ou pays. Les réponses masquées et celles de l’ancien formulaire sont exclues de ces totaux. En mode présentation, la flèche droite dévoile les résultats. Aucun prénom n’apparaît avant ton clic, et la touche Échap ramène au groupe.</p></section></div><div class="line"><a href="/host">Retour à Geoquizz</a><button class="link" id="logout">Se déconnecter</button></div><dialog id="moderation"></dialog>',true);
  try{sessionStorage.setItem('quizPin',pin)}catch{}
  $('#logout').onclick=()=>{pin='';try{sessionStorage.removeItem('quizPin')}catch{}login()};
  const sync=o=>{open=o.open;$('#count').textContent=o.count;$('#status').textContent=open?'Collecte ouverte · actualisation automatique':'Collecte fermée';$('#close').textContent=open?'Fermer la collecte':'Rouvrir la collecte'};
@@ -1100,65 +1073,135 @@ async function moderate(){
  if(!dlg.open)dlg.showModal();$('#finish').onclick=()=>dlg.close();
  dlg.querySelectorAll('button[data-index]').forEach(b=>b.onclick=async()=>{let a=rows[+b.dataset.index];try{await api(a.hidden?'show':'hide',{id:a.id});await moderate()}catch(e){notice(e.message)}})
 }
-function mapView(){if(mode===1&&viewChoice)return viewChoice;if(mode!==1||!rows.length)return mode===1?'qc':'monde';if(rows.every(({record:{from:p}})=>p.x>=-80.1&&p.x<=-61&&p.y>=44.8&&p.y<=51.4))return 'sud';return rows.every(a=>qcArea(a.record.from))?'qc':'monde'}
-function pick(id){if(!id||id===chosen){chosen='';if(mode===4)mode=3;updateView(false);return}chosen=id;if(mode===3)mode=4;updateView(false,true)}
+// Continents selon la division M49 de l’ONU (codes ISO). Le reste est en Asie.
+// Pour un pays à cheval sur deux continents, la position du lieu tranche.
+const continents=Object.entries({
+ 'Afrique':'12 24 72 86 108 120 132 140 148 174 178 180 204 226 231 232 260 262 266 270 288 324 384 404 426 430 434 450 454 466 478 480 504 508 516 562 566 624 638 646 654 678 686 690 694 706 710 716 728 729 732 748 768 788 800 818 834 854 894',
+ 'Amérique du Nord':'28 44 52 60 84 92 124 136 188 192 212 214 222 304 308 312 320 332 340 388 474 484 500 531 533 534 535 558 591 630 652 659 660 662 663 666 670 780 796 840 850',
+ 'Amérique du Sud':'32 68 76 152 170 218 238 239 254 328 600 604 740 858 862',
+ 'Europe':'8 20 40 56 70 100 112 191 203 208 233 234 246 248 250 276 292 300 336 348 352 372 380 428 438 440 442 470 492 498 499 528 578 616 620 642 643 674 688 703 705 724 744 752 756 804 807 826 831 832 833',
+ 'Océanie':'16 36 90 162 166 184 242 258 296 316 334 520 540 548 554 570 574 580 581 583 584 585 598 612 772 776 798 876 882',
+ 'Antarctique':'10'
+}).flatMap(([name,ids])=>ids.split(' ').map(id=>[+id,name]));
+function continentOf(f,{x,y}){
+ const id=+f.id,name=new Map(continents).get(id)||{Somaliland:'Afrique',Kosovo:'Europe'}[f.properties.name]||'Asie';
+ if(id===643&&x>60||id===643&&x<0)return 'Asie';
+ if(id===792&&(y>40.95&&x<29.05||y>40.3&&x<26.9))return 'Europe';
+ if(id===840&&y<30&&x<-150||id===152&&x<-100)return 'Océanie';
+ if(id===250&&y<30)return x>0?'Afrique':y>10?'Amérique du Nord':'Amérique du Sud';
+ if(id===528&&y<30)return 'Amérique du Nord';
+ return name
+}
+// Région du Québec, province ou pays d’origine ; continent de destination. La réponse porte la zone calculée
+// avant l’arrondi au dixième de degré : arrondie, Trois-Rivières passe sur l’autre rive. Sans zone, la localité
+// nommée sert, sinon le point. S’il tombe dans l’eau, la localité la plus proche donne sa région ou son pays.
+const shortRegions={'Saguenay–Lac-Saint-Jean':'Saguenay–Lac-St-Jean','Gaspésie–Îles-de-la-Madeleine':'Gaspésie–Îles'};
+const territories=new Map(),nearest=p=>places.map(c=>({c,d:(c.y-p.y)**2+(Math.cos(p.y*Math.PI/180)*((c.x-p.x+540)%360-180))**2})).sort((a,b)=>a.d-b.d).slice(0,12).map(o=>o.c);
+let regionAreas=null;
+function territory(a,side){
+ const p=a.record[side],known=a.zones?.[side],id=[side,known,p.x,p.y].join();if(territories.has(id))return territories.get(id);
+ let at=known?p:nearest(p).find(c=>p.name===c.name||/^Près d/.test(p.name)&&p.name.endsWith(c.name))||p,code=known&&(known>0||regionAreas)?known:zoneCode(at,regionAreas),name='Ailleurs';
+ if(!code||!known&&code>0&&qcArea(p)){
+  const around=nearest(p),quebec=around[0].country==='Québec';
+  if(!code||quebec)for(const c of around){const n=zoneCode(c,regionAreas);if(quebec&&regionAreas?n<0:n){at=c;code=n;break}}
+  if(quebec&&code>=0)name='Québec'
+ }
+ if(side==='to')name=code<0||name==='Québec'?'Amérique du Nord':code?continentOf(world.features[code-1],at):name;
+ else if(code<0)name=regionAreas.features.find(f=>-Number(f.properties.RES_CO_REG)===code).properties.RES_NM_REG;
+ else if(code&&name!=='Québec')name=+world.features[code-1].id===124?'Ailleurs au Canada':world.features[code-1].fr;
+ territories.set(id,name);return name
+}
+// Barres : les régions d’une seule personne se regroupent quand la liste est longue.
+let bars={from:[],to:[]},origins=0;
+function tally(){
+ for(const side of ['from','to']){
+  const all=new Map();for(const a of rows){const name=territory(a,side);(all.get(name)||all.set(name,[]).get(name)).push(a.id)}
+  const list=[...all].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'fr')).map(([key,ids])=>({key,label:key,ids}));
+  bars[side]=list;if(side==='to')continue;
+  origins=list.length;if(list.length<=8)continue;
+  const often=list.filter(b=>b.ids.length>1),keep=often.length>7||often.length<3?7:often.length,rest=list.slice(keep);
+  const local=rest.every(b=>regionAreas?.features.some(f=>f.properties.RES_NM_REG===b.key));
+  bars.from=[...list.slice(0,keep),{key:'*',label:rest.length+' autres '+(local?'régions':'lieux'),ids:rest.flatMap(b=>b.ids)}]
+ }
+}
+// À l’ouverture, seulement le groupe. Un clic choisit une barre ou un lieu (group), puis une personne (chosen).
+let group=null,entering=false;
+function team(){
+ if(chosen)return rows.filter(a=>a.id===chosen);
+ const ids=group&&(group.ids||bars[group.side].find(b=>b.key===group.key)?.ids);
+ return ids?rows.filter(a=>ids.includes(a.id)):[]
+}
+function pick(id){chosen=id===chosen?'':id;updateView(false,true)}
+function gather(g){group=!chosen&&group?.side===g.side&&group.key===g.key?null:g;chosen='';updateView(false)}
+function back(){if(chosen)chosen='';else group=null;updateView(false)}
+const people=n=>n+' personne'+(n>1?'s':'');
+const southern=p=>p.x>=-80.1&&p.x<=-61&&p.y>=44.8&&p.y<=51.4;
+// Le cadre du Québec se resserre sur le sud quand personne ne vient du nord.
+const mapView=()=>viewChoice==='monde'?'monde':rows.some(({record:{from:p}})=>qcArea(p)&&!southern(p))?'qc':'sud';
 function updateView(redraw,trace=false){
- let a=rows.find(t=>t.id===chosen);if(!a)chosen='';const {centre,cut}=framing();if(mode===2&&!$('#screen').classList.contains('gpu'))relief(framing(3).centre).catch(()=>{});
- const heading=['Portrait géographique de notre classe','Nos lieux d’origine','Nos destinations de rêve','De nos origines à nos destinations','Pourquoi ces destinations','Pourquoi enseigner la géographie et l’histoire'][mode];
- $('#title').textContent=heading;root.dataset.etape=mode;$('#step').textContent=mode?mode+' / 5':'';$('#replay').hidden=mode<3||mode===5||!rows.length;$('#together').hidden=mode!==4&&!(mode===5&&a);$('#together').textContent=mode===5?'Toutes les réponses':'Tous les trajets';$('#replay').textContent=mode===4?'Rejouer le trajet':'Rejouer les trajets';
- const carte=mode>0&&mode<5;$('.opts').hidden=$('.scene .pin-tools').hidden=$('.bottom').hidden=!carte;if(mode===5)$('.bottom').hidden=false;$('#again').hidden=mode!==5;$('.pages').hidden=mode!==5;
- $('#cadre').hidden=mode!==1;$('#view').value=mapView();$('#names').checked=namesOn;$('#projection').textContent=!carte?'':mapView()==='monde'?'Equal Earth'+(centre?' centrée à '+-centre+'° O':'')+' · superficies conservées':'Québec Lambert · EPSG:32198';
- $('#prev').disabled=mode===(demo?1:0);$('#advance').disabled=mode===5;
- $('#advance').textContent=['Dévoiler les origines →','Voir les destinations →','Relier les lieux →','Voir pourquoi →','Pourquoi enseigner →','Fin'][mode];
- $('#select').hidden=!mode||!rows.length;
- $('#select').innerHTML='<option value="">'+(mode===4?'Tous les trajets':mode===5?'Toutes les réponses':'Choisir un prénom')+'</option>'+prenoms().filter(o=>mode!==5||o.vocation).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.nom)+'</option>').join('');
- $('#select').value=chosen;
- const info=$('#info');info.textContent='';$('#screen').classList.toggle('vows',mode===5);
- if(mode===5){vows(a);return}
- if(a&&mode){
-  const lead=document.createElement('strong');lead.textContent=a.record.alias+' · '+(mode===1?a.record.from.name:mode===2?a.record.to.name:a.record.from.name+' → '+a.record.to.name);info.append(lead);if(mode===4)info.append('« '+a.record.why+' »')
- }else info.textContent=mode===0?'':!rows.length?'En attente des réponses…':mode===3?'Clique sur un prénom pour savoir ce qui attire cette personne là-bas.'+(cut?' Une ligne coupée au bord continue de l’autre côté.':''):mode===4?'Choisis un prénom.':'';
- if(mode===2&&!a&&rows.length)info.textContent='Choisis un prénom pour découvrir sa destination.';if(mode===1&&!a&&rows.length)info.textContent='Choisis un prénom pour situer son lieu d’origine.';
+ tally();
+ if(!rows.some(a=>a.id===chosen))chosen='';
+ if(group&&!(group.ids?rows.some(a=>group.ids.includes(a.id)):bars[group.side].some(b=>b.key===group.key)))group=null;
+ root.dataset.vue=mode?'resultats':'accueil';
+ $('#title').textContent=mode?'D’où on vient, où on veut aller':'Portrait géographique de notre classe';
+ $('.opts').hidden=$('.scene .pin-tools').hidden=$('.cadre').hidden=!mode;$('.ctrl').hidden=!!mode;
  if(!mode){
   $('#screen').removeAttribute('aria-busy');activeMap=null;
   $('#screen').innerHTML='<div class="accueil">'+qr()+'<div><h2>Scanne le code avec ton téléphone</h2><ol><li>Place ton lieu d’origine.</li><li>Place ta destination de rêve.</li><li>Dis ce qui te motive, en une phrase.</li></ol><p class="compte" id="recues"></p></div></div>';
   received();return
  }
- const view=mapView();if(redraw||!activeMap||activeMap.view!==view||activeMap.centre!==(view==='monde'?centre:0)||(mode===1&&!viewChoice&&activeMap.lastCount!==rows.length))activeMap=chart($('#screen'),view,null,$('#prof-style'));else activeMap.refresh(trace)
+ const view=mapView();document.querySelectorAll('.cadre button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===viewChoice));$('#names').checked=namesOn;
+ $('#projection').textContent=view==='monde'?'Equal Earth · superficies conservées':'Québec Lambert · EPSG:32198';
+ charts();detail();
+ $('#select').innerHTML='<option value="">Choisir un prénom</option>'+firstNames().map(o=>'<option value="'+esc(o.id)+'">'+esc(o.nom)+'</option>').join('');
+ $('#select').value=chosen;
+ if(redraw||!activeMap||activeMap.view!==view)activeMap=chart($('#screen'),view,null,$('#prof-style'));else activeMap.refresh(trace)
 }
 // Prénoms en ordre alphabétique. Un numéro s’ajoute seulement quand deux personnes ont le même.
-function prenoms(){
+function firstNames(){
  const vus={},total={};for(const {record:r} of rows)total[r.alias]=(total[r.alias]||0)+1;
- return rows.map(({id,record:r})=>({id,vocation:r.vocation,nom:r.alias+(total[r.alias]>1?' ('+(vus[r.alias]=(vus[r.alias]||0)+1)+')':'')})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true}))
+ return rows.map(({id,record:r})=>({id,record:r,nom:r.alias+(total[r.alias]>1?' ('+(vus[r.alias]=(vus[r.alias]||0)+1)+')':'')})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true}))
 }
-let arrivals=null,page=0;
+let arrivals=null;
 function received(){const e=$('#recues');if(e)e.innerHTML=arrivals===null?'Facultatif et non noté · 3 min':'<strong>'+arrivals+'</strong> réponse'+(arrivals>1?'s reçues':' reçue')}
-// Étape 5 : programme d’études et motivation. Les réponses de l’ancien formulaire n’en ont pas.
-function vows(a){
- const box=$('#screen'),list=rows.filter(r=>r.record.vocation),missing=rows.length-list.length,solo=a?.record.vocation?a:null;
- const per=matchMedia('(max-width:800px)').matches?1/0:6,pages=Math.max(1,Math.ceil(list.length/per)),cut=i=>Math.round(i*list.length/pages);
- page=Math.max(0,Math.min(page,pages-1));activeMap=null;box.removeAttribute('aria-busy');
- const card=({id,record:r})=>'<button type="button" data-id="'+esc(id)+'"><strong>'+esc(r.alias)+'</strong><small>'+esc(r.program)+'</small><span>'+esc(r.vocation)+'</span></button>';
- const most=solo?1:Math.ceil(list.length/pages),tall=innerHeight>innerWidth,cols=most===4||tall&&most>1?2:Math.min(3,most)||1;
- $('#info').textContent=!list.length?'En attente des réponses…':(solo?'':'Clique sur une réponse pour l’agrandir.')+(missing&&!solo?' Sans réponse à cette question : '+missing+'.':'');$('.bottom').hidden=!!solo;
- // Le plus gros texte qui entre dans les cartes, le même sur toutes les pages.
- let size=tall?innerWidth*(solo?.046:.032):Math.min(innerWidth*(solo?.029:.02),innerHeight*(solo?.052:.036));
- const draw=part=>{
-  box.innerHTML='<div class="vow-list'+(solo?' one':'')+'" style="--cols:'+cols+';--rows:'+Math.ceil(most/cols)+';font-size:'+size+'px">'+part.map(card).join('')+'</div>';
-  const grid=box.firstChild;while(size>15&&[...grid.children].some(c=>c.scrollHeight>c.clientHeight+1))grid.style.fontSize=(size-=1)+'px'
- };
- if(solo)draw([solo]);else{if(per===6)for(let i=0;i<pages;i++)draw(list.slice(cut(i),cut(i+1)));else size=18;draw(list.slice(cut(page),cut(page+1)))}
- box.querySelectorAll('button').forEach(b=>b.onclick=()=>pick(b.dataset.id));
- const rank=solo?list.indexOf(solo):page;if(solo)while(rank>=cut(page+1))page++;if(solo)while(rank<cut(page))page--;
- const last=(solo?list.length:pages)-1;
- $('.pages').hidden=last<1;$('#avant').disabled=!rank;$('#apres').disabled=rank===last;
- $('#page').textContent=solo?'Réponse '+(rank+1)+' sur '+list.length:'Réponses '+(cut(page)+1)+' à '+cut(page+1)+' sur '+list.length;
+// Les deux graphiques partagent la même échelle : deux barres de même longueur comptent autant de personnes.
+function charts(){
+ const max=Math.max(1,...bars.from.concat(bars.to).map(b=>b.ids.length)),ids=new Set(team().map(a=>a.id)),whole=!ids.size,precise=!chosen&&group&&!group.ids;
+ for(const side of ['from','to']){
+  const box=$('#barres-'+side);
+  // Mise à jour sur place : le bouton choisi au clavier garde le focus.
+  d3.select(box).selectAll('button').data(bars[side],b=>b.key).join(enter=>{
+   const b=enter.append('button').attr('type','button');b.append('span').attr('class','nom');const t=b.append('span').attr('class','trait');t.append('i');t.append('strong');return b
+  }).order().each(function(b){
+   const on=precise?group.side===side&&group.key===b.key:b.ids.some(id=>ids.has(id)),n=b.ids.length;
+   this.className=whole||on?'':'efface';this.setAttribute('aria-pressed',!!precise&&on);this.setAttribute('aria-label',b.label+', '+people(n));this.title=b.label;
+   this.querySelector('.nom').textContent=side==='from'?shortRegions[b.label]||b.label:b.label;
+   this.querySelector('i').style.setProperty('--part',n/max);this.querySelector('strong').textContent=n;
+   this.onclick=()=>gather({side,key:b.key})
+  })
+ }
 }
-// Flèches de l’étape 5 : page suivante, ou personne suivante quand une réponse est agrandie.
-function turn(d){
- const list=rows.filter(r=>r.record.vocation),i=list.findIndex(r=>r.id===chosen);
- if(i>=0){if(list[i+d]){chosen=list[i+d].id;updateView(false)}return true}
- const before=page;page+=d;updateView(false);return page!==before
+function detail(){
+ const box=$('#detail'),list=team(),names=firstNames(),stat=(n,one,many)=>'<div><strong>'+n+'</strong><span>'+(n>1?many:one)+'</span></div>';
+ const label=group&&(group.ids?group.label:bars[group.side].find(b=>b.key===group.key).label);
+ const leave='<button type="button" class="minor retour">'+(chosen&&group?'← '+esc(label):'Tout le groupe')+'</button>';
+ box.dataset.etat=chosen?'personne':group?'lieu':'groupe';
+ if(!rows.length)box.innerHTML='<p>En attente des réponses…</p>';
+ else if(!list.length){
+  const quebec=bars.from.every(b=>b.key==='*'?b.label.endsWith('régions'):regionAreas?.features.some(f=>f.properties.RES_NM_REG===b.key));
+  box.innerHTML='<div class="bilan">'+stat(rows.length,'personne','personnes')+stat(origins,quebec?'région d’origine':'lieu d’origine',quebec?'régions d’origine':'régions ou pays d’origine')+stat(bars.to.length,'continent','continents')+'</div>'
+ }else if(chosen){
+  const {record:r}=list[0],cut=mapView()==='monde'&&Math.abs(r.from.x-r.to.x)>180;
+  box.innerHTML='<div class="tete"><h2>'+esc(names.find(o=>o.id===chosen).nom)+'</h2><p>'+esc(r.from.name)+' → '+esc(r.to.name)+'</p>'+leave+(r.program?'<small>'+esc(r.program)+'</small>':'')+'</div><div class="raisons"><div><h3>Pourquoi là-bas</h3><p>'+esc(r.why)+'</p></div>'+(r.vocation?'<div><h3>Pourquoi enseigner</h3><p>'+esc(r.vocation)+'</p></div>':'')+'</div>'+(cut?'<p class="note">Au bord de la carte, la ligne continue de l’autre côté.</p>':'')
+ }else{
+  // Tout le monde va au même endroit : l’origine de chaque personne en dit plus.
+  const other=group.side==='to'&&new Set(list.map(a=>a.record.to.name)).size===1?'from':'to';
+  box.innerHTML='<div class="tete"><h2>'+esc(label)+'</h2><p>'+people(list.length)+'</p>'+leave+'</div><div class="noms">'+names.filter(o=>list.some(a=>a.id===o.id)).map(o=>'<button type="button" data-id="'+esc(o.id)+'"><strong>'+esc(o.nom)+'</strong> '+esc(o.record[other].name)+'</button>').join('')+'</div>'
+ }
+ box.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>pick(b.dataset.id));if($('.retour'))$('.retour').onclick=back;
+ // Le plus gros texte qui entre dans le cadre, sans changer la taille de la carte.
+ let size=Math.max(17,Math.min(27,innerWidth*.0141,innerHeight*.0258));const least=innerWidth>=1800?20:14;
+ box.style.fontSize=size+'px';while(size>least&&box.scrollHeight>box.clientHeight+1)box.style.fontSize=(size-=1)+'px'
 }
 // Le moteur graphique sert à l’écran du prof seulement. S’il manque, la carte SVG prend le relais.
 let engineReady;
@@ -1166,42 +1209,49 @@ function loadEngine(){
  return engineReady||=new Promise(ok=>{const e=document.createElement('script');e.src='/classe/moteur.js';e.onload=e.onerror=ok;document.head.append(e)})
 }
 async function present(simulate=false){
- await Promise.all([geography(),loadEngine()]);demo=simulate;namesOn=true;viewChoice='';screen=true;mode=demo?(Number(new URLSearchParams(location.search).get('etape'))===3?3:1):0;chosen='';all=[];rows=[];
- arrivals=null;page=0;
- layout('<div class="bar"><h1 id="title"></h1><div class="row"><span id="number"></span><button id="fs" class="minor">Plein écran</button><button id="exit" class="minor">Quitter</button></div></div>'+
- '<div class="scene"><div id="screen" class="map screen"></div>'+zoomButtons()+'</div>'+
- '<div class="bottom"><small id="projection"></small><p id="info" aria-live="polite"></p></div>'+
- '<div class="ctrl"><div class="row"><button class="minor" id="prev">← Retour</button><span id="step"></span></div><div class="row suite">'+
- '<div class="pages" hidden><button class="minor" id="avant" aria-label="Précédent">←</button><span id="page"></span><button class="minor" id="apres" aria-label="Suivant">→</button></div>'+
- '<select id="select" aria-label="Choisir un prénom"></select>'+
- '<details class="opts"><summary>Réglages</summary><div class="reglages"><label id="cadre">Cadrage <select id="view"><option value="qc">Québec entier</option><option value="sud">Sud du Québec</option><option value="monde">Monde</option></select></label>'+menu('prof-style','de la classe')+'<label id="noms">Noms de lieux <input type="checkbox" id="names"></label><hr><button class="link" id="start">Recommencer la présentation</button></div></details>'+
- '<button id="replay" class="minor" hidden></button><button id="together" class="minor" hidden></button><button id="again" class="minor" hidden>Recommencer</button><button id="advance" class="go"></button></div></div>',true);
+ await Promise.all([geography(),loadEngine()]);regionAreas=await politicalAreas(false).catch(()=>null);territories.clear();
+ demo=simulate;namesOn=true;viewChoice='monde';screen=true;mode=demo?1:0;entering=true;chosen='';group=null;all=[];rows=[];arrivals=null;
+ const chartBox=(side,title)=>'<section class="'+(side==='from'?'de':'vers')+'"><h2><i class="puce"></i>'+title+'</h2><div class="barres" id="barres-'+side+'"></div></section>';
+ layout('<div class="bar"><h1 id="title"></h1><div class="row"><span id="number"></span>'+
+ '<details class="opts"><summary>Réglages</summary><div class="reglages">'+menu('prof-style','de la classe')+'<label id="noms">Noms de lieux <input type="checkbox" id="names"></label>'+(demo?'':'<hr><button class="link" id="start">Revenir au code QR</button>')+'</div></details>'+
+ '<button id="fs" class="minor">Plein écran</button><button id="exit" class="minor">Quitter</button></div></div>'+
+ '<div class="portrait"><div class="scene"><div id="screen" class="map screen"></div>'+zoomButtons()+'<div class="cadre" role="group" aria-label="Étendue de la carte"><button type="button" data-view="monde">Monde</button><button type="button" data-view="quebec">Québec</button></div></div>'+
+ '<div class="legende"><span class="de"><i class="puce"></i>Origine</span><span class="vers"><i class="puce"></i>Destination de rêve</span><small id="projection"></small></div>'+
+ '<section id="detail" class="detail" aria-live="polite" aria-label="Le groupe, un lieu ou une personne"></section>'+
+ '<div class="graphes">'+chartBox('from','On vient de…')+chartBox('to','On rêve d’aller en…')+'<div class="aide"><p>Clique sur une barre ou sur un point.</p><select id="select" aria-label="Choisir un prénom"></select></div></div></div>'+
+ '<div class="ctrl"><button id="advance" class="go">Dévoiler les résultats →</button></div>',true);
  $('#number').classList.toggle('demo',demo);if(demo)$('#exit').textContent='Quitter la démo';let gen=version,busy=false,seq=0;
  async function refresh(force=false){
   let ticket=++seq;try{
    const r=demo?{rows:samples}:await api(mode?'read':'count');if(gen!==version||ticket!==seq)return;
    const list=mode?r.rows.filter(a=>!a.hidden):[];const changed=JSON.stringify(list)!==JSON.stringify(rows);
-   rows=list;if(!mode){arrivals=r.count;received()}$('#number').textContent=!mode?'':(demo?'Démo · ':'')+(mode?rows.length:r.count)+' réponse'+((mode?rows.length:r.count)>1?'s':'')+(demo?' fictives':'');
-   if(mode===4&&!rows.some(a=>a.id===chosen))chosen=rows[0]?.id||'';
+   rows=list;if(!mode){arrivals=r.count;received()}$('#number').textContent=!mode?'':(demo?'Démo · ':'')+rows.length+' réponse'+(rows.length>1?'s':'')+(demo?' fictives':'');
    if(force||changed)updateView(force)
   }catch(e){if(gen!==version)return;if(e.code===403)return login();$('#number').textContent='Reconnexion…';if(force)notice('Vérifie la connexion Internet.')}
  }
  async function go(n){
-  if(busy||n===mode||n<(demo?1:0)||n>5)return;
-  busy=true;mode=n;chosen='';page=0;$('.opts').open=false;if(!mode||mode===1){rows=[];viewChoice='';if(!mode)updateView(true)}
+  if(busy||n===mode||demo)return;
+  busy=true;mode=n;entering=true;chosen='';group=null;viewChoice='monde';rows=[];$('.opts').open=false;if(!mode)updateView(true);
   await refresh(true);busy=false
  }
- $('#view').onchange=e=>{viewChoice=e.target.value==='sud'&&rows.length&&rows.every(({record:{from:p}})=>p.x>=-80.1&&p.x<=-61&&p.y>=44.8&&p.y<=51.4)?'':e.target.value;updateView(true)};$('#names').onchange=e=>{namesOn=e.target.checked;updateView(false)};
- $('#replay').onclick=()=>activeMap?.refresh(true);$('#together').onclick=()=>pick('');
- $('#avant').onclick=()=>turn(-1);$('#apres').onclick=()=>turn(1);$('#again').onclick=()=>$('#start').click();
- $('#start').onclick=()=>{$('.opts').open=false;viewChoice='';chosen='';namesOn=true;if(demo&&mode===1)updateView(true);else go(demo?1:0)};$('#prev').onclick=()=>go(mode-1);$('#advance').onclick=()=>go(mode+1);$('#select').onchange=e=>pick(e.target.value);
+ const overall=()=>{chosen='';group=null;updateView(false);activeMap?.reset()};
+ document.querySelectorAll('.cadre button').forEach(b=>b.onclick=()=>{if(viewChoice!==b.dataset.view){viewChoice=b.dataset.view;updateView(false)}});$('#names').onchange=e=>{namesOn=e.target.checked;updateView(false)};
+ if(!demo)$('#start').onclick=()=>go(0);$('#advance').onclick=()=>go(1);
+ $('#select').onchange=e=>{group=null;chosen='';pick(e.target.value)};
  $('#exit').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();demo=false;history.replaceState(null,'',location.pathname);if(pin)await dashboard();else login()};
  $('#fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Utilise le mode plein écran de ton navigateur.')}};
  bindZoom();const away=e=>{const o=$('.opts');if(o?.open&&!o.contains(e.target))o.open=false};
- let onkey=e=>{if(e.key==='Escape'&&$('.opts').open){$('.opts').open=false;return}if(e.key==='Escape'&&(mode===4||mode===5&&chosen)){pick('');return}if(e.target.closest('select')||e.repeat)return;if(e.key==='ArrowRight'&&!(mode===5&&turn(1)))go(mode+1);if(e.key==='ArrowLeft'&&!(mode===5&&turn(-1)))go(mode-1);if(e.key.toLowerCase()==='r')$('#start').click()};
- let onsize=()=>{if(screen&&gen===version)updateView(true)};
- document.addEventListener('keydown',onkey);document.addEventListener('pointerdown',away);window.addEventListener('resize',onsize);cleanup=()=>{delete root.dataset.etape;document.removeEventListener('keydown',onkey);document.removeEventListener('pointerdown',away);window.removeEventListener('resize',onsize)};
- if(!demo)updateView(true);await refresh(true);if(!demo&&gen===version)loop=setInterval(()=>{if(!busy&&!document.hidden)refresh()},4500)
+ let onkey=e=>{
+  if(e.key==='Escape'){if($('.opts').open)$('.opts').open=false;else if(chosen||group)back();return}
+  if(e.target.closest('select')||e.repeat)return;
+  if(e.key==='ArrowRight'&&!mode)go(1);
+  if(e.key.toLowerCase()==='r'&&mode&&!e.metaKey&&!e.ctrlKey)overall()
+ };
+ let wide=innerWidth,size='';const frame=()=>{const b=$('#screen');return b.clientWidth+'x'+b.clientHeight};
+ // Au téléphone, la barre d’adresse qui se replie change la fenêtre, pas la carte.
+ let onsize=()=>{if(!screen||gen!==version||innerWidth===wide&&frame()===size)return;wide=innerWidth;updateView(true);size=frame()};
+ document.addEventListener('keydown',onkey);document.addEventListener('pointerdown',away);window.addEventListener('resize',onsize);cleanup=()=>{delete root.dataset.vue;document.removeEventListener('keydown',onkey);document.removeEventListener('pointerdown',away);window.removeEventListener('resize',onsize)};
+ if(!demo)updateView(true);await refresh(true);size=frame();if(!demo&&gen===version)loop=setInterval(()=>{if(!busy&&!document.hidden)refresh()},4500)
 }
 async function boot(){
  if(host){try{pin=sessionStorage.getItem('quizPin')||''}catch{}if(location.hash==='#demo')await present(true);else if(!pin)login();else await dashboard()}
