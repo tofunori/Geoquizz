@@ -1,0 +1,23 @@
+// Plan de projection partagé par le moteur (moteur.txt) et son ouvrier (tuiles.txt).
+// Équations directes en unités brutes, y vers le bas : le zoom n’est plus qu’une échelle et un décalage.
+const RAD=Math.PI/180;
+function plan(p){
+ if(p.type==='ee'){
+  const A=1.340264,B=-.081106,C=.000893,D=.003796,M=Math.sqrt(3)/2;
+  const at=(rel,lat)=>{const t=Math.asin(M*Math.sin(lat*RAD)),q=t*t,s=q*q*q;return [rel*RAD*Math.cos(t)/(M*(A+3*B*q+s*(7*C+9*D*q))),-t*(A+B*q+s*(C+D*q))]};
+  // Une tuile à cheval sur le bord de la carte est coupée en deux : [début, fin, décalage en longitude].
+  const parts=(w,e)=>{let r=((w-p.centre+180)%360+360)%360-180;if(r>180-1e-9)r-=360;const o=r-w,c=(180-r)/(e-w);return c>=1-1e-9?[[0,1,o]]:[[0,c,o],[c,1,o-360]]};
+  return {at,parts,inside:()=>true,maxX:at(180,0)[0],maxY:at(0,-90)[1]}
+ }
+ // NAD83 / Québec Lambert (EPSG:32198), en kilomètres.
+ const f=1/298.257222101,e=Math.sqrt(2*f-f*f),m=v=>Math.cos(v)/Math.sqrt(1-(e*Math.sin(v))**2);
+ const t=v=>Math.tan(Math.PI/4-v/2)*((1+e*Math.sin(v))/(1-e*Math.sin(v)))**(e/2);
+ const n=Math.log(m(46*RAD)/m(60*RAD))/Math.log(t(46*RAD)/t(60*RAD)),A=6378.137*m(46*RAD)/(n*t(46*RAD)**n),zero=A*t(44*RAD)**n;
+ return {at(lon,lat){const rho=A*t(lat*RAD)**n,a=n*(lon+68.5)*RAD;return [rho*Math.sin(a),rho*Math.cos(a)-zero]},
+  parts:()=>[[0,1,0]],inside:(w,s,e,n)=>e>-130&&w<-10&&n>30&&s<80}
+}
+// Bornes d’une tuile : Web Mercator, ou la grille WGS84 d’EOX (deux tuiles au niveau zéro).
+function tileFrame(z,x,y,wgs){
+ const n=2**z,cols=wgs?2*n:n,w=x/cols*360-180;
+ return {w,e:w+360/cols,lat:t=>wgs?90-180*(y+t)/n:Math.atan(Math.sinh(Math.PI*(1-2*(y+t)/n)))/RAD}
+}
