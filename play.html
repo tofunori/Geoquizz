@@ -16,7 +16,7 @@ let ST=null,conn=null,key="",off=0,pid=null,pick=null,online=true,mapReady=loadM
 let sess=null;try{sess=JSON.parse(localStorage.getItem("quizPlay")||"null")}catch(e){}
 const paint=on=>{bg.hidden=!on;if(on)contours(bg,5.1)};
 const LET=["A","B","C","D"];
-const ord=n=>n===1?"1er":n+"e";
+const ord=n=>n===1?"1<sup>er</sup>":n+"<sup>e</sup>";
 const me=()=>ST&&ST.players.find(p=>p.pid===pid);
 // Garde l'écran du téléphone allumé pendant la partie (API Wake Lock; sans effet si le navigateur ne la connaît pas).
 let lock=null;
@@ -52,7 +52,7 @@ function render(){
   const m=me(); if(!m)return;
   const k=ST.phase+":"+ST.qi+":"+m.answered;
   if(k===key)return; key=k;
-  paint(ST.phase!=="question"||m.answered);
+  paint(ST.phase!=="reveal"&&(ST.phase!=="question"||m.answered));
   if(ST.phase==="lobby")return wait("Tu es dans la partie","Regarde l'écran en avant. Ça commence bientôt.");
   if(ST.phase==="question")return m.answered?wait("Réponse envoyée","Regarde l'écran en avant."):question();
   if(ST.phase==="reveal")return reveal();
@@ -80,7 +80,7 @@ function msg(k){
   for(let i=L.length-1;i>0;i--){h^=h<<13;h^=h>>>17;h^=h<<5;h>>>=0;const j=h%(i+1);[L[i],L[j]]=[L[j],L[i]]}
   return L[ST.qi%L.length];
 }
-function wait(t,s){app.innerHTML=`<div class="play">${head()}<div class="center">${fox()}<div class="pulse"></div><div class="disp">${t}</div><p>${s}</p></div></div>`}
+function wait(t,s){app.innerHTML=`<div class="play">${head()}<div class="center">${fox()}<div class="disp">${t}</div><p>${s}</p><div class="pulse"></div></div></div>`}
 
 function question(){
   const q=ST.q; pick=null; let body="";

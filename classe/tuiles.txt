@@ -1,0 +1,232 @@
+// Ouvrier du moteur de carte : tout le calcul lourd se fait ici, hors du fil qui dessine l’écran.
+// « relief » : altitudes Terrain Tiles → ombrage. « traits » : tuiles vectorielles OpenFreeMap → triangles et segments.
+// « atlas » : géométrie fixe, déjà présente dans Geoquizz.
+const SIZE=512,json={},triangles=earcut.default||earcut;
+const load=url=>json[url]||=fetch(url).then(r=>{if(!r.ok)throw Error(url);return r.json()}).catch(e=>{delete json[url];throw e});
+const within=ms=>AbortSignal.timeout(ms);
+
+// Altitudes d’une tuile PNG (256 × 256, 8 bits par canal), lues sans passer par un canevas : pour freiner le pistage,
+// certains navigateurs brouillent la lecture des images, et un écart de 1 sur le rouge vaut 256 m.
+async function heights(buf){
+ const v=new DataView(buf),kind=v.getUint8(25),n=kind===6?4:3,parts=[];
+ if(v.getUint32(16)!==256||v.getUint32(20)!==256||v.getUint8(24)!==8||kind!==2&&kind!==6||v.getUint8(28))throw Error('Relief');
+ for(let i=8;i<buf.byteLength;i+=12+v.getUint32(i))if(v.getUint32(i+4)===0x49444154)parts.push(new Uint8Array(buf,i+8,v.getUint32(i)));
+ const raw=new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+ const row=256*n,h=new Float32Array(65536);let now=new Uint8Array(row),above=new Uint8Array(row);
+ if(raw.length!==256*(row+1))throw Error('Relief');
+ for(let j=0,p=0;j<256;j++){
+  const filter=raw[p++];
+  for(let i=0;i<row;i++){
+   const a=i<n?0:now[i-n],b=above[i],c=i<n?0:above[i-n];let guess=0;
+   if(filter===1)guess=a;else if(filter===2)guess=b;else if(filter===3)guess=a+b>>1;
+   else if(filter===4){const l=Math.abs(b-c),u=Math.abs(a-c),d=Math.abs(a+b-2*c);guess=l<=u&&l<=d?a:u<=d?b:c}
+   now[i]=raw[p++]+guess
+  }
+  for(let i=0;i<256;i++)h[j*256+i]=now[i*n]*256+now[i*n+1]+now[i*n+2]/256-32768;
+  [now,above]=[above,now]
+ }
+ return h
+}
+async function relief({z,x,y}){
+ const d=new Uint8ClampedArray(4*SIZE*SIZE),h=new Float32Array(SIZE*SIZE),frame=tileFrame(z,x,y),last=SIZE-1;
+ await Promise.all([0,1,2,3].map(async i=>{
+  const dx=i&1,dy=i>>1,r=await fetch('/classe/relief/'+(z+1)+'/'+(2*x+dx)+'/'+(2*y+dy),{signal:within(15000)});
+  if(!r.ok)throw Error('Relief');
+  const part=await heights(await r.arrayBuffer());
+  for(let j=0;j<256;j++)h.set(part.subarray(j*256,j*256+256),(j+dy*256)*SIZE+dx*256)
+ }));
+ for(let j=0;j<SIZE;j++){
+  // Lumière du nord-ouest à 45°. L’exagération diminue quand on s’approche.
+  const metres=40075016*Math.cos(frame.lat((j+.5)/SIZE)*RAD)/(SIZE*2**z),force=1.9*(metres/200)**.42/metres;
+  const up=Math.max(0,j-1)*SIZE,down=Math.min(last,j+1)*SIZE,v=force/((down-up)/SIZE);
+  for(let i=0;i<SIZE;i++){
+   const l=i?i-1:0,r=i<last?i+1:last,id=j*SIZE+i,e=h[id],k=e<0?.55:1;
+   const gx=(h[j*SIZE+r]-h[j*SIZE+l])*force/(r-l)*k,gy=(h[down+i]-h[up+i])*v*k;
+   d[4*id]=Math.min(255,Math.max(0,128*(1+.7071*(gx+gy))/Math.sqrt(1+gx*gx+gy*gy)));
+   d[4*id+1]=e>0?255*Math.sqrt(Math.min(1,e/6400)):0;
+   d[4*id+2]=e<0?255*Math.sqrt(Math.min(1,-e/9000)):0;
+   d[4*id+3]=255
+  }
+ }
+ return {pixels:new Uint8Array(d.buffer)}
+}
+
+// Lecture minimale du format Mapbox Vector Tile : seulement les couches demandées.
+function mvt(buf,want){
+ const text=new TextDecoder(),layers={};let i=0;
+ const varint=()=>{let v=0,m=1,b;do{b=buf[i++];v+=(b&127)*m;m*=128}while(b>127);return v};
+ const fields=(end,fn)=>{while(i<end){const tag=varint(),type=tag&7,stop=type===2?varint()+i:0;fn(tag>>3,stop,type);
+  if(type===2)i=stop}};
+ const skip=type=>{if(type===0)varint();else if(type===1)i+=8;else if(type===5)i+=4};
+ fields(buf.length,(f,end,type)=>{
+  if(f!==3)return skip(type);
+  const start=i;let name='';
+  fields(end,(g,stop,t)=>{if(g===1)name=text.decode(buf.subarray(i,stop));else skip(t)});
+  if(!want.includes(name))return;
+  i=start;const layer=layers[name]={extent:4096,keys:[],values:[],features:[]};
+  fields(end,(g,stop,t)=>{
+   if(g===5)layer.extent=varint();
+   else if(g===3)layer.keys.push(text.decode(buf.subarray(i,stop)));
+   else if(g===4){let v=null;fields(stop,(q,s,w)=>{if(q===1)v=text.decode(buf.subarray(i,s));else if(w===0){v=varint();if(q===6)v=v%2?-(v+1)/2:v/2}else{if(q===2||q===3)v=new DataView(buf.buffer,buf.byteOffset+i)[q===2?'getFloat32':'getFloat64'](0,true);skip(w)}});layer.values.push(v)}
+   else if(g===2){
+    const feature={type:0,tags:[],at:null};
+    fields(stop,(q,s,w)=>{
+     if(q===3)feature.type=varint();
+     else if(q===2)while(i<s)feature.tags.push(varint());
+     else if(q===4)feature.at=[i,s];
+     else skip(w)
+    });
+    layer.features.push(feature)
+   }else skip(t)
+  });
+  // La géométrie n’est lue que pour les objets gardés : le reste d’une tuile ne coûte presque rien.
+  for(const f of layer.features){f.lines=()=>{
+    const lines=[];if(!f.at)return lines;let X=0,Y=0,line;i=f.at[0];
+    while(i<f.at[1]){
+     const c=varint(),op=c&7;let count=c>>3;
+     if(op===7){if(f.type===3&&line)line.push(line[0],line[1]);continue}
+     while(count--){const a=varint(),b=varint();X+=a%2?-(a+1)/2:a/2;Y+=b%2?-(b+1)/2:b/2;if(op===1)lines.push(line=[X,Y]);else line.push(X,Y)}
+    }
+    return lines};f.p={};for(let n=0;n<f.tags.length;n+=2)f.p[layer.keys[f.tags[n]]]=layer.values[f.tags[n+1]]}
+ });
+ return layers
+}
+const area=r=>{let s=0;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2)s+=r[j]*r[i+1]-r[i]*r[j+1];return s};
+// Retire les sommets plus serrés que le pixel : même tracé à l’écran, beaucoup moins à dessiner.
+function thin(l,tol){
+ if(l.length<9)return l;
+ const out=[l[0],l[1]],t=tol*tol;let x=l[0],y=l[1];
+ for(let i=2;i<l.length-2;i+=2)if((l[i]-x)**2+(l[i+1]-y)**2>=t)out.push(x=l[i],y=l[i+1]);
+ out.push(l[l.length-2],l[l.length-1]);return out
+}
+// Demi-plan d’un polygone convexe : garde ce qui est avant (side<0) ou après la valeur « at » sur l’axe donné.
+function half(ring,axis,at,side){
+ const out=[],n=ring.length;
+ for(let i=0,j=n-2;i<n;j=i,i+=2){
+  const a=side*(ring[j+axis]-at),b=side*(ring[i+axis]-at);
+  if((a<0)!==(b<0)){const t=a/(a-b);out.push(ring[j]+(ring[i]-ring[j])*t,ring[j+1]+(ring[i+1]-ring[j+1])*t)}
+  if(b>=0)out.push(ring[i],ring[i+1])
+ }
+ return out
+}
+// Les triangles sont limités à la tuile, puis coupés en cases : leurs bords suivent ainsi la courbure de la projection.
+// On triangule avant de couper : un trou qui touche le bord ne pose alors aucun problème.
+function cells(shape,box,n,done){
+ const [l,t,r,b]=box,w=(r-l)/n,h=(b-t)/n;let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;
+ for(let i=0;i<shape.length;i+=2){x0=Math.min(x0,shape[i]);x1=Math.max(x1,shape[i]);y0=Math.min(y0,shape[i+1]);y1=Math.max(y1,shape[i+1])}
+ if(x1<=l||x0>=r||y1<=t||y0>=b)return;
+ const a=Math.max(0,Math.floor((x0-l)/w)),c=Math.min(n-1,Math.ceil((x1-l)/w)-1),d=Math.max(0,Math.floor((y0-t)/h)),e=Math.min(n-1,Math.ceil((y1-t)/h)-1);
+ for(let i=a;i<=c;i++){
+  let col=x0<l+i*w?half(shape,0,l+i*w,1):shape;if(x1>l+(i+1)*w)col=half(col,0,l+(i+1)*w,-1);
+  for(let j=d;j<=e;j++){
+   let cell=y0<t+j*h?half(col,1,t+j*h,1):col;if(y1>t+(j+1)*h)cell=half(cell,1,t+(j+1)*h,-1);
+   for(let k=4;k<cell.length;k+=2){done(cell[0],cell[1]);done(cell[k-2],cell[k-1]);done(cell[k],cell[k+1])}
+  }
+ }
+}
+function triangulate(rings,done){
+ const flat=[],holes=[];
+ for(const r of rings){if(flat.length)holes.push(flat.length/2);for(const v of r)flat.push(v)}
+ const tri=triangles(flat,holes);for(let i=0;i<tri.length;i+=3)done([flat[2*tri[i]],flat[2*tri[i]+1],flat[2*tri[i+1]],flat[2*tri[i+1]+1],flat[2*tri[i+2]],flat[2*tri[i+2]+1]])
+}
+// Segments [x0, y0, x1, y1, longueur déjà parcourue], limités au cadre de la tuile.
+function trace(out,l,box,to){
+ let run=0,px,py,qx,qy;
+ for(let i=2;i<l.length;i+=2){
+  const x=l[i-2],y=l[i-1],dx=l[i]-x,dy=l[i+1]-y;let a=0,b=1;
+  for(const [p,q] of [[-dx,x-box[0]],[dx,box[2]-x],[-dy,y-box[1]],[dy,box[3]-y]]){
+   if(!p){if(q<0)a=2;continue}
+   const t=q/p;if(p<0)a=Math.max(a,t);else b=Math.min(b,t)
+  }
+  if(a>=b)continue;
+  const s=to(x+a*dx,y+a*dy),e=to(x+b*dx,y+b*dy);
+  if(s[0]!==qx||s[1]!==qy)run=0;
+  out.push(s[0],s[1],e[0],e[1],run);run+=Math.hypot(e[0]-s[0],e[1]-s[1]);[qx,qy]=e
+ }
+}
+const F=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,new Float32Array(v)]));
+let service;
+async function traits({z,x,y,proj}){
+ // Ne pas garder un échec : le réseau de la salle peut revenir.
+ service||=fetch('https://tiles.openfreemap.org/planet',{signal:within(9000),referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw Error('Traits');return r.json()}).then(j=>j.tiles[0]).catch(e=>{service=null;throw e});
+ const r=await fetch((await service).replace('{z}',z).replace('{x}',x).replace('{y}',y),{signal:within(15000),referrerPolicy:'no-referrer'});
+ if(!r.ok&&r.status!==404&&r.status!==204)throw Error('Traits');
+ const layers=r.status===200?mvt(new Uint8Array(await r.arrayBuffer()),['water','waterway','boundary','landcover']):{};
+ const out={ice:[],water:[],shore:[],river:[],stream:[],country:[],state:[]},P=plan(proj),frame=tileFrame(z,x,y),n=z<=5?8:z<=7?4:2;
+ for(const [s0,s1,offset] of P.parts(frame.w,frame.e)){
+  for(const [name,layer] of Object.entries(layers)){
+   const E=layer.extent,box=[s0*E,0,s1*E,E],tol=E/1400,wide=frame.e-frame.w;
+   const to=(u,v)=>P.at(frame.w+u/E*wide+offset,frame.lat(v/E)),put=(o,u,v)=>{const q=to(u,v);o.push(q[0],q[1],u/E,v/E)};
+   for(const f of layer.features){
+    const ice=name==='landcover'&&f.p.class==='ice';
+    if((name==='water'||ice)&&f.type===3){
+     if(f.p.brunnel==='tunnel'||f.p.class==='swimming_pool')continue;
+     let poly=[];
+     const flush=()=>{if(poly.length)triangulate(poly,shape=>cells(shape,box,n,(u,v)=>put(ice?out.ice:out.water,u,v)));poly=[]};
+     for(const raw of f.lines()){
+      // Sous 3 pixels de côté, un lac n’est que du bruit ; sous 12, il garde sa couleur mais pas son trait.
+      const size=area(raw),px=Math.sqrt(Math.abs(size)/2)*512/E;if(px<3)continue;
+      const ring=thin(raw,tol);if(px>12&&!ice)trace(out.shore,ring,box,to);
+      if(size>0)flush();if(size>0||poly.length)poly.push(ring.slice(0,-2))
+     }
+     flush()
+    }else if(name==='waterway'&&f.type===2){
+     if(f.p.brunnel==='tunnel')continue;
+     const o=['river','canal'].includes(f.p.class)?out.river:out.stream;
+     for(const l of f.lines())trace(o,thin(l,tol),box,to)
+    }else if(name==='boundary'&&f.type===2&&!f.p.maritime){
+     const o=f.p.admin_level===2?out.country:f.p.admin_level===4?out.state:null;
+     if(o)for(const l of f.lines())trace(o,thin(l,tol),box,to)
+    }
+   }
+  }
+ }
+ return F(out)
+}
+
+// Traits et polygones fixes du monde (Natural Earth 1:50 M) ou du Québec (17 régions de la BDGA).
+async function atlas({proj,full,fills}){
+ if(!self.d3)importScripts('/classe/cartes.js');
+ const out={},P=plan(proj),all=[-1e9,-1e9,1e9,1e9],same=(a,b)=>[a,b];
+ const paint=(rings,rgb,o)=>{
+  // d3 rend les contours dans l’ordre : le premier de chaque polygone est l’extérieur.
+  let poly=[];const flush=()=>{if(poly.length)triangulate(poly,t=>{o.land.push(...t);for(let i=0;i<3;i++)o.tint.push(...rgb,255)});poly=[]};
+  const main=[],holes=[];for(const r of rings)(area(r)>0?main:holes).push(r);
+  for(const r of main){
+   poly=[r];let l=1/0,t=1/0,R=-1/0,b=-1/0;for(let i=0;i<r.length;i+=2){l=Math.min(l,r[i]);R=Math.max(R,r[i]);t=Math.min(t,r[i+1]);b=Math.max(b,r[i+1])}
+   for(const h of holes)if(h[0]>=l&&h[0]<=R&&h[1]>=t&&h[1]<=b&&contains(r,h[0],h[1]))poly.push(h);
+   flush()
+  }
+ };
+ const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+ const o={land:[],tint:[]};
+ if(proj.type==='ee'){
+  const data=await load('/classe/donnees'),K=2000,projection=d3.geoEqualEarth().rotate([-proj.centre,0]).scale(K).translate([0,0]).precision(.25);
+  const lines=geo=>{const list=[];let l;d3.geoPath(projection,{moveTo(x,y){list.push(l=[x/K,y/K])},lineTo(x,y){l.push(x/K,y/K)},closePath(){l.push(l[0],l[1])},arc(){}})(geo);return list};
+  const strokes=geo=>{const t=[];for(const l of lines(geo))trace(t,l,all,same);return t};
+  const T=data.atlas,C=T.objects.countries;
+  out.border=strokes(topojson.mesh(T,C,(a,b)=>a!==b));
+  out.grid=strokes(d3.geoGraticule().step([30,30])());out.sphere=strokes({type:'Sphere'});
+  if(full){
+   const bases=await load('/classe/fonds-1.json'),lakes={type:'MultiPolygon',coordinates:bases.lakes};
+   out.coast=strokes(topojson.mesh(T,C,(a,b)=>a===b)).concat(strokes(lakes));
+   out.rivers=strokes({type:'MultiLineString',coordinates:bases.rivers});
+   topojson.feature(T,C).features.forEach((f,i)=>paint(lines(f).map(r=>r.slice(0,-2)),rgb(fills?.[i]||'#ffffff'),o));
+   const lake={land:[],tint:[]};paint(lines(lakes).map(r=>r.slice(0,-2)),[0,0,0],lake);out.lakes=lake.land
+  }
+ }else{
+  const T=await load('/classe/regions-1.json'),C=T.objects.qc,to=l=>l.flatMap(([a,b])=>P.at(a,b));
+  const each=(geo,fn)=>{for(const p of geo.type==='Polygon'?[geo.coordinates]:geo.coordinates)fn(p.map(to))};
+  const strokes=geo=>{const t=[];for(const l of geo.coordinates)trace(t,to(l),all,same);return t};
+  out.limit=[];each(topojson.merge(T,C.geometries),rings=>{for(const r of rings)if(Math.abs(area(r))>900)trace(out.limit,r,all,same)});out.regions=strokes(topojson.mesh(T,C,(a,b)=>a!==b));
+  topojson.feature(T,C).features.forEach(f=>each(f.geometry,rings=>triangulate(rings.map(r=>r.slice(0,-2)),t=>{o.land.push(...t);for(let i=0;i<3;i++)o.tint.push(...rgb(fills?.[+f.properties.RES_CO_REG-1]||'#ffffff'),255)})))
+ }
+ return {...F(out),land:new Float32Array(o.land),tint:new Uint8Array(o.tint)}
+}
+function contains(r,x,y){let c=false;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2)if((r[i+1]>y)!==(r[j+1]>y)&&x<(r[j]-r[i])*(y-r[i+1])/(r[j+1]-r[i+1])+r[i])c=!c;return c}
+
+const jobs={relief,traits,atlas};
+self.onmessage=async({data:{id,op,...job}})=>{
+ try{const result=await jobs[op](job);self.postMessage({id,result},Object.values(result).map(a=>a.buffer))}
+ catch(e){self.postMessage({id,error:String(e.message||e)})}
+};

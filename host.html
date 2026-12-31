@@ -11,29 +11,26 @@
 <script src="/build.js"></script>
 <style>
 .dash{position:relative;z-index:1;min-height:100%;background:#fff}
-.dtop{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 40px;border-bottom:1px solid var(--line)}
-.brand{font-family:var(--display);font-weight:800;font-size:1.5rem}.brand span{color:var(--accent)}
-.mono{font-family:var(--mono);font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.lk{color:var(--muted);font-weight:600;text-decoration:underline;font-size:.95rem}
-.badge{display:inline-block;font-family:var(--mono);font-size:.72rem;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--wash);color:var(--muted)}
+.mono{font-family:var(--mono);font-size:.78rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-wrap:balance}
 .dwrap{max-width:1240px;margin:0 auto;padding:36px 40px 48px;display:grid;grid-template-columns:380px 1fr;gap:36px;align-items:start}
 .dside{display:flex;flex-direction:column;gap:14px}
-.today{background:var(--ink);color:#fff;border-radius:6px;padding:28px;display:flex;flex-direction:column;gap:14px}
-.today .mono{color:#9fb3c0}.today h2{font-size:2rem;line-height:1.05}.today p{color:#c9d6de}
-.today .btn{background:var(--accent);align-self:flex-start;text-decoration:none}
-.today hr{border:0;border-top:1px solid #2a4252;width:100%;margin:2px 0}
-.nxt{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;color:#c9d6de}
-.tools{border:1px solid var(--line);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:4px}
-.tools a{display:flex;justify-content:space-between;gap:10px;color:var(--ink);font-weight:600;text-decoration:none;padding:10px 0;border-top:1px solid var(--line)}.tools a:first-of-type{border-top:0}
+.today{background:var(--ink);color:#fff;border-radius:var(--r);padding:28px;display:flex;flex-direction:column;gap:14px}
+.today .mono{color:#9fb3c0}.today h2{font-size:2rem;line-height:1.05}.today p{color:#c9d6de;text-wrap:pretty}
+.today .btn{align-self:flex-start;text-decoration:none;margin-top:4px}
+.today hr{border:0;border-top:1px solid #2a4252;width:100%;margin:4px 0 0}
+.nxt{font-size:.92rem;color:#c9d6de}
+.tools{border:1px solid var(--line);border-radius:var(--r);padding:22px 24px 10px;display:flex;flex-direction:column}
+.tools a{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--ink);font-weight:600;line-height:1.35;text-decoration:none;padding:12px 0;border-top:1px solid var(--line)}.tools a:first-of-type{border-top:0;margin-top:4px}
+.tools small{display:block;font-size:.86rem;font-weight:400;color:var(--muted)}
 .tools a:hover{color:var(--accent)}
-.dmain{display:flex;flex-direction:column;gap:14px}.dhead{display:flex;justify-content:space-between;align-items:end;gap:12px}.dhead h2{font-size:2rem;margin-top:4px}
+.dmain{display:flex;flex-direction:column;gap:14px}.dhead{margin-bottom:8px}.dhead h2{font-size:2rem;margin-top:6px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
-.tile{border:1.5px solid var(--line);border-radius:6px;padding:18px;display:flex;flex-direction:column;gap:8px;min-height:130px;text-align:left;background:#fff}
-.tile b{font-family:var(--display);font-size:1.2rem;line-height:1.15}.tile small{color:var(--muted);font-size:.92rem}
-.trow{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}.tile .go{font-weight:700;color:var(--accent)}
-@media (hover:hover){.tile:hover:not(:disabled){border-color:var(--accent);background:#fdf0f5}}
+.tile{border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;gap:8px;min-height:130px;text-align:left;background:#fff}
+.tile b{font-family:var(--display);font-size:1.2rem;line-height:1.15}.tile small{color:var(--muted);font-size:.92rem;text-wrap:pretty}
+.trow{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}.trow span{font-size:.92rem;color:var(--muted)}.tile .go{font-weight:700;color:var(--accent)}
+@media (hover:hover){.tile:hover:not(:disabled){border-color:var(--ink)}}
 .tile:disabled{opacity:.5;cursor:default}
-@media (max-width:900px){.dwrap{grid-template-columns:1fr;padding:20px 16px 40px}.dtop{padding:16px}.dtop .mono{display:none}}
+@media (max-width:900px){.dwrap{grid-template-columns:1fr;padding:20px 16px 40px}}
 </style>
 </head><body>
 <canvas class="bg" id="bg"></canvas>
@@ -67,14 +64,14 @@ function gate(msg){
    <div class="dwrap"><div class="dside">
      ${cur?`<div class="today"><span class="mono">${now?"Aujourd'hui":"Prochain quiz noté"} · ${jourQ(cur[1])} · cours ${cur[2]}</span>
        <h2>Quiz ${ix+1} · ${esc(cur[4])}</h2><p>Quiz noté, individuel, sur la matière du cours ${cur[3]}. ${z?pl(z.n,"question")+".":"Questions pas encore écrites."}</p>
-       <a class="btn" href="/evaluation">${z?(now?"Lancer le quiz noté":"Ouvrir les quiz notés"):"Écrire les questions"}</a><hr>
-       <div class="nxt"><span>${after?`Ensuite : Quiz ${ix+2}, ${jourQ(after[1])}`:"C'est le dernier quiz de la session."}</span><span>${after?(za?pl(za.n,"question"):"Questions à venir"):""}</span></div></div>`
-      :`<div class="today"><span class="mono">Quiz notés</span><h2>La session est terminée</h2><a class="btn" href="/evaluation">Voir les quiz notés</a></div>`}
-     <div class="tools"><span class="mono">Outils</span><a href="/atelier/prof">Galerie des cartes historiques · Séance 1 <span>→</span></a><a href="/classe/prof">Portrait géographique de notre classe · Séance 1 <span>→</span></a><a href="/evaluation">Les 10 quiz notés : lancer, voir, modifier <span>→</span></a><a href="/corrige">Corrigé de tous les quiz <span>→</span></a><a href="/e" target="_blank">Page des étudiants (quiz notés) <span>→</span></a></div>
+       <a class="btn pink" href="/evaluation">${z?(now?"Lancer le quiz noté":"Ouvrir les quiz notés"):"Écrire les questions"}</a><hr>
+       <div class="nxt">${after?`Ensuite : Quiz ${ix+2}, ${jourQ(after[1])}, ${za?pl(za.n,"question"):"questions à venir"}.`:"C'est le dernier quiz de la session."}</div></div>`
+      :`<div class="today"><span class="mono">Quiz notés</span><h2>La session est terminée</h2><a class="btn pink" href="/evaluation">Voir les quiz notés</a></div>`}
+     <div class="tools"><span class="mono">Outils</span>${[["/classe/prof","Portrait géographique de notre classe","Séance 1"],["/atelier/prof","Galerie des cartes historiques","Séance 1"],["/evaluation","Quiz notés","Lancer, voir, modifier"],["/corrige","Corrigé","Tous les quiz, avec les explications"],["/e","Page des étudiants","Pour entrer dans un quiz noté"]].map(([h,t,s])=>`<a href="${h}"${h==="/e"?' target="_blank"':""}><span>${t}<small>${s}</small></span><span aria-hidden="true">→</span></a>`).join("")}</div>
    </div><div class="dmain">
-     <div class="dhead"><div><span class="mono">Jeu en direct · en équipes · pas noté</span><h2>Choisis un quiz et joue</h2></div><span class="badge">${QZ.length} quiz</span></div>
+     <div class="dhead"><span class="mono">Jeu en direct, en équipes, pas noté</span><h2>Choisis un quiz et joue</h2></div>
      <p class="err">${msg||""}</p>
-     <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span class="badge">${pl(q.n,"question")}</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
+     <div class="tiles">${QZ.map(q=>`<button class="tile" data-q="${q.id}"><b>${esc(q.title)}</b><small>${esc(q.desc)}</small><span class="trow"><span>${pl(q.n,"question")}</span><span class="go">Jouer →</span></span></button>`).join("")}</div>
    </div></div></div>`;
   app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>create(b.dataset.q,b));
   const selected=[...app.querySelectorAll(".tile")].find(b=>b.dataset.q===location.hash.slice(1));
@@ -137,7 +134,7 @@ function lobby(){
    <div class="lobby"><div class="join"><p>Sur ton téléphone, ouvre</p><div class="url">${esc(url)}</div><p>et entre le code</p>
      <div class="code">${ST.code.split("").map(c=>`<span>${c}</span>`).join("")}</div><div class="scan">${qr?`<div class="qr">${qr}</div><span>Ou scanne le code QR</span>`:""}${fox()}</div></div>
     <div class="roster"><h1 id="nb"></h1><div class="teams"></div></div></div>
-   <div class="foot"><span class="top">Précision, jusqu'à 1 000 points. Bonus de rapidité, jusqu'à 500 points. &nbsp; <button class="lnk" id="chg">Changer de quiz</button></span><button class="btn pink" id="go">Commencer</button></div></div>`;
+   <div class="foot"><button class="btn line" id="chg">Changer de quiz</button><span class="note">Précision : jusqu'à 1 000 points. Rapidité : jusqu'à 500 points.</span><button class="btn pink" id="go">Commencer</button></div></div>`;
   $("#go").onclick=()=>send("start");$("#chg").onclick=newGame;teams();placeHome();
 }
 function question(rev){
@@ -149,17 +146,18 @@ function question(rev){
   let mid="",seul=false;const juste=ans.filter(p=>p.last.p===1).length;
   if(q.type==="num") mid=rev?`<div class="bignum num ok">${txt(solText(q,sol))}<small>${juste} ${juste>1?"bonnes réponses":"bonne réponse"} sur ${ST.players.length}</small></div>`
      :`<div class="bignum num">${q.prefix?txt(q.prefix)+" ":""}?${q.unit?txt((q.unit[0]==="°"?"":" ")+q.unit):""}<small>Tape ta réponse sur ton téléphone.</small></div>`;
-  else {const f=rev&&q.shape?{...q,ctx:1}:q,svg=figure(f);seul=!svg;mid=(svg?`<div>${bloc(f,svg)}</div>`:"")+side;}
-  let near="",fast="";
-  if(rev){const f=ans.filter(p=>p.last.p===1).sort((a,b)=>a.last.sec-b.last.sec)[0];if(f)fast=txt(` Réponse parfaite la plus rapide : ${f.name}, en ${fr(f.last.sec,1)}\u00a0s.`);}
-  if(rev&&q.type==="clic"){const b=ans.filter(p=>p.last.d!=null).sort((a,b)=>a.last.d-b.last.d)[0];near=!b?"":sol.zone&&!b.last.d?`${pl(ans.filter(p=>p.last.d===0).length,"équipe")} au bon endroit. `:`Le plus près : ${esc(b.name)}, à ${dkm(b.last.d)}. `;}
-  app.innerHTML=`<div class="host"><div class="top"><span><span class="tag">${esc(q.kind)}</span> &nbsp; Question <strong>${ST.qi+1}</strong> sur ${ST.n}</span>
-     <span>Réponses <strong id="cnt">${ST.players.filter(p=>p.answered).length} / ${ST.players.length}</strong> &nbsp; Code <strong>${ST.code}</strong></span></div>
-   <div class="timer"${rev?" hidden":""}><i id="tm"></i></div>
+  else {const f=rev&&q.shape?{...q,ctx:1}:q,svg=figure(f);seul=!svg;mid=(svg?`<div class="cadrefig">${bloc(f,svg)}</div>`:"")+side;}
+  let near="";
+  if(rev&&q.type==="clic"){const b=ans.filter(p=>p.last.d!=null).sort((a,b)=>a.last.d-b.last.d)[0];near=!b?"":sol.zone&&!b.last.d?`${pl(ans.filter(p=>p.last.d===0).length,"équipe")} au bon endroit`:`Le plus près : ${esc(b.name)}, à ${dkm(b.last.d)}`;}
+  // La bonne réponse est déjà en vert, ou en grand : le bas de l'écran sert à l'explication.
+  const src=sol&&sol.src&&!["bar","pie"].includes(q.chart?.t)?`<span class="src">Source : ${esc(sol.src)}</span>`:"";
+  app.innerHTML=`<div class="host"><div class="top"><span><span class="tag">${esc(q.kind)}</span> &ensp; Question <strong>${ST.qi+1}</strong> sur ${ST.n}</span>
+     <span>Réponses <strong id="cnt">${ST.players.filter(p=>p.answered).length} / ${ST.players.length}</strong> &ensp; Code <strong>${ST.code}</strong></span></div>
+   <div class="timer"${rev?' style="visibility:hidden"':""}>${rev?"":'<i id="tm"></i>'}</div>
    <h1${q.q.length>130?' class="long"':""}>${txt(q.q)}</h1>
    <div class="mid${split?" split":""}${seul?" seul":courts(q.opts)?" court":""}">${mid}</div>
-   <div class="foot">${rev?`<div class="sol"><strong>${q.type==="clic"?near:"Réponse : "+txt(solText(q,sol))}</strong>${txt(sol.why)}${fast}${sol.src&&!["bar","pie"].includes(q.chart?.t)?` <span class="top">Source : ${esc(sol.src)}.</span>`:""}</div>`:"<span></span>"}
-     <button class="btn${rev?" pink":""}" id="nx">${rev?"Classement":"Révéler"}</button></div></div>`;
+   <div class="foot">${rev?`<div class="sol${sol.why.length+near.length>210?" long":""}">${near?`<strong>${near}</strong>`:""}${txt(sol.why)}${src}</div>`:"<span></span>"}
+     <button class="btn pink" id="nx">${rev?"Classement":"Révéler"}</button></div></div>`;
   $("#nx").onclick=advance;
   if(q.type==="qcm"&&q.point)mark(dot(q.point.lat,q.point.lon,"pick",null,1.3));
   if(rev&&q.type==="clic"){ans.forEach(p=>mark(dot(p.last.v.lat,p.last.v.lon,"team",COLORS[p.color])));mark(visee(sol));}
@@ -175,19 +173,19 @@ function tick(){
 }
 function scores(){
   const top=ST.players.slice(0,8),max=Math.max(1,top[0]?top[0].score:1),last=ST.qi+1>=ST.n;
+  const vite=ST.players.filter(p=>p.last&&p.last.p===1).sort((a,b)=>a.last.sec-b.last.sec)[0];
   app.innerHTML=`<div class="host"><div class="top"><span class="tag">Classement</span><span>Après la question <strong>${ST.qi+1}</strong> sur ${ST.n}</span></div>
    <div class="board">${top.map((p,i)=>`<div class="rowb" style="--i:${i}"><span class="rk">${i+1}</span><span class="nm">${esc(p.name)}</span><span><i class="bar" style="display:block;background:${COLORS[p.color]}" data-w="${Math.max(2,100*p.score/max)}"></i></span><span class="sc num">${fr(p.score)}</span><span class="dl num">${p.last&&p.last.pts?"+"+fr(p.last.pts):""}</span></div>`).join("")}</div>
-   <div class="foot"><span></span><button class="btn pink" id="nx">${last?"Podium":"Question suivante"}</button></div></div>`;
+   <div class="foot"><span class="note">${vite?`Réponse parfaite la plus rapide : <strong>${esc(vite.name)}</strong>, en ${fr(vite.last.sec,1)}\u00a0s`:""}</span><button class="btn pink" id="nx">${last?"Podium":"Question suivante"}</button></div></div>`;
   $("#nx").onclick=advance;
   requestAnimationFrame(()=>requestAnimationFrame(()=>app.querySelectorAll(".bar").forEach(f=>f.style.width=f.dataset.w+"%")));
 }
 function final(){
-  const P=ST.players,ord=[P[1],P[0],P[2]],hs=[22,31,16],rk=[2,1,3];
+  const P=ST.players,ord=[P[1],P[0],P[2]],hs=[30,44,20],rk=[2,1,3];
   app.innerHTML=`<div class="host"><div class="top"><span class="tag">Podium</span><span>Geoquizz · GEO1118</span></div>
-   <div class="podium">${ord.map((p,i)=>p?`<div class="step place${rk[i]}">${i===1?fox("jump"):""}<div class="nm">${esc(p.name)}</div><div class="sc num">${pl(p.score,"point")}</div><div class="blk" style="background:${COLORS[p.color]}" data-h="${hs[i]}">${rk[i]}</div></div>`:"").join("")}</div>
-   <div class="recap"><button class="btn" id="stats">Bilan de la classe</button><button class="lnk" id="ranks">Les ${P.length} résultats</button></div>
+   <div class="podium">${ord.map((p,i)=>p?`<div class="step place${rk[i]}">${i===1?fox("jump"):""}<div class="nm"><i style="background:${COLORS[p.color]}"></i><span>${esc(p.name)}</span></div><div class="sc num">${pl(p.score,"point")}</div><div class="blk" data-h="${hs[i]}">${rk[i]}</div></div>`:"").join("")}</div>
    <dialog class="report" aria-labelledby="reportTitle"></dialog>
-   <div class="foot"><button class="btn line" id="ng">Choisir un autre quiz</button><button class="btn" id="ag">Rejouer avec les mêmes équipes</button></div></div>`;
+   <div class="foot"><span class="suite"><button class="btn line" id="ng">Choisir un autre quiz</button><button class="btn line" id="ag">Rejouer avec les mêmes équipes</button><button class="btn line" id="ranks">${P.length>1?`Les ${P.length} résultats`:"Le résultat"}</button></span><button class="btn pink" id="stats">Bilan de la classe</button></div></div>`;
   $("#stats").onclick=()=>report(false);
   $("#ranks").onclick=()=>report(true);
   $("#ag").onclick=()=>send("again");$("#ng").onclick=newGame;
@@ -206,9 +204,9 @@ function report(ranks){
     <div><b>${sum("perfect")} / ${sum("answered")}</b>Réponses parfaites</div></div>
     ${review&&rate(review)<1?`<section><span class="tag">À revoir · Question ${review.number}</span><h3>${txt(review.question)}</h3><p>${txt(review.why||"")}</p></section>`:""}
     <p class="legend">La précision inclut les points partiels, sans bonus de rapidité. Les absences de réponse comptent seulement dans la participation.</p>
-    ${rows.map(r=>`<details><summary><span>${r.number}. ${esc(r.kind)}</span><meter value="${rate(r)}" max="1"></meter><b>${pct(r.earned,1000*r.answered)}</b></summary>
+    ${rows.map(r=>`<details><summary><span>${r.number}. ${esc(r.kind)}</span><span class="jauge"><i style="width:${Math.round(100*rate(r))}%"></i></span><b>${pct(r.earned,1000*r.answered)}</b></summary>
     <p><strong>${txt(r.question)}</strong></p><p>${r.answered} sur ${r.total} ont répondu · ${r.perfect} sans erreur</p><p>${txt(r.why||"")}</p></details>`).join("")}`:"<p>Bilan disponible dès la prochaine partie.</p>";
-  d.innerHTML=`<header><h2 id="reportTitle">${ranks?"Classement complet":"Bilan de la classe"}</h2><button class="btn">Fermer</button></header>${ranks?`<ol>${board}</ol>`:lesson}`;
+  d.innerHTML=`<header><h2 id="reportTitle">${ranks?"Classement complet":"Bilan de la classe"}</h2><button class="btn line">Fermer</button></header>${ranks?`<ol>${board}</ol>`:lesson}`;
   d.querySelector("button").onclick=()=>d.close();
   d.showModal();d.scrollTop=0;
 }

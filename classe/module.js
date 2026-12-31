@@ -10,6 +10,10 @@ import ui from "./ui.txt";
 import css from "./theme.txt";
 import locations from "./lieux.txt";
 import libs from "./lib.txt";
+import earcut from "./earcut.txt";
+import plane from "./plan.txt";
+import engine from "./moteur.txt";
+import tiler from "./tuiles.txt";
 const end=Date.parse('2027-05-01T00:00:00-04:00');
 const reply=(body,status=200,type='application/json')=>new Response(type==='application/json'?JSON.stringify(body):body,{status,headers:{
  'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
@@ -18,6 +22,14 @@ const reply=(body,status=200,type='application/json')=>new Response(type==='appl
 function asset(b64,type){
  const buf=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip')),{headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}})
+}
+// Altitudes publiques (Terrain Tiles, AWS), relayées et gardées en cache : le navigateur ne contacte pas AWS.
+async function elevation(path){
+ const [,z,x,y]=path.match(/^\/classe\/relief\/(\d{1,2})\/(\d{1,4})\/(\d{1,4})$/)||[];
+ if(!z||+z>11||+x>=2**z||+y>=2**z)return fail('Tuile inconnue.',404);
+ const r=await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+(+z)+'/'+(+x)+'/'+(+y)+'.png',{cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':2592000,'400-599':0}}}).catch(()=>null);
+ if(!r?.ok)return fail('Relief indisponible.',502);
+ return new Response(r.body,{headers:{'Content-Type':'image/png','Cache-Control':'public, max-age=2592000, immutable','X-Content-Type-Options':'nosniff'}})
 }
 const fail=(message,status=400)=>reply({error:message},status);
 const text=(s,max)=>typeof s==='string'?s.normalize('NFC').replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g,' ').trim().replace(/\s+/g,' ').slice(0,max):'';
@@ -39,6 +51,9 @@ export async function classPage(req,env,refuse,invite){
   return new Response(buf,{headers:{'Content-Type':'image/webp','Cache-Control':'public, max-age=604800','X-Content-Type-Options':'nosniff'}});
  }
  if(p==='/classe/app.js')return reply(ui,200,'text/javascript');
+ if(p==='/classe/moteur.js')return reply(plane+engine,200,'text/javascript');
+ if(p==='/classe/tuiles.js')return reply(earcut+plane+tiler,200,'text/javascript');
+ if(p.startsWith('/classe/relief/'))return elevation(p);
  if(p==='/classe/app.css')return reply(css,200,'text/css');
  if(p==='/classe/donnees')return asset(locations,'application/json');
  if(p==='/classe/cartes.js')return asset(libs,'text/javascript');

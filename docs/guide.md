@@ -112,7 +112,7 @@ Les scénarios historiques Playwright se trouvent dans `tests/`. Avec le serveur
 
 ## Activités de la séance 1
 
-- **Portrait de la classe.** Chaque étudiant donne un prénom ou un pseudonyme, deux lieux, une phrase sur sa destination, son programme d’études et ce qui le motive à enseigner. L’étape 5 de la présentation montre ces deux dernières réponses. Le serveur arrondit les coordonnées au dixième de degré. Les autres étudiants reçoivent seulement des totaux par région ou par pays. Pour les étapes 3 et 4, la carte du monde change de méridien central afin de couper le moins de trajets possible. Le serveur efface toutes les réponses le 1er mai 2027 à minuit. Cette date et le nom du groupe sont écrits dans `classe/module.js` : change-les pour une autre session.
+- **Portrait de la classe.** Chaque étudiant donne un prénom ou un pseudonyme, deux lieux, une phrase sur sa destination, son programme d’études et ce qui le motive à enseigner. La présentation tient sur une seule page : la carte, un graphique des origines par région, un graphique des destinations par continent et les totaux du groupe. Aucun prénom n’apparaît à l’ouverture. Un clic sur une barre ou sur un point montre les personnes de ce lieu ; un clic sur un prénom montre son trajet, son programme et ses deux phrases. La touche Échap ramène au groupe. Le serveur arrondit les coordonnées au dixième de degré. Les autres étudiants reçoivent seulement des totaux par région ou par pays. Le bouton Monde ou Québec change la carte. Le serveur efface toutes les réponses le 1er mai 2027 à minuit. Cette date et le nom du groupe sont écrits dans `classe/module.js` : change-les pour une autre session.
 - **Cartes historiques.** Huit équipes au plus envoient une carte publiée avant 1950 et cinq réponses. Le serveur efface la galerie 48 heures après la première ouverture des envois.
 
 Les pages `/classe/prof#demo` et `/atelier/prof#demo` montrent des réponses fictives, sans connexion.
@@ -126,11 +126,13 @@ La [proposition nº 1](https://github.com/tofunori/Geoquizz/pull/1) regroupe les
 - **Évaluation.** En cas de coupure, garde la page ouverte et réessaie avant la clôture. Seules les réponses reçues par le serveur sont comptées.
 - **ChatGPT.** Le [guide du connecteur](https://github.com/tofunori/Geoquizz/blob/e1807e7740155dc00c1e49c9c4099e4f7689df06/docs/connecteur-chatgpt.md) explique comment créer, réviser et publier un quiz en direct. Les évaluations notées restent séparées.
 - **Test à 25.** Sur une instance locale isolée au port 8787, utilise les identifiants fictifs des tests du connecteur. Installe Chromium via `npx playwright install chromium` ou indique son exécutable dans `CHROMIUM_PATH`. Lance `node tests/classe.cjs` pour simuler la partie, le bilan et une remise avec sauvegarde retardée. Le réseau de la salle reste à tester sur place.
+- **Portrait de classe, carte projetée.** La carte utilise la carte graphique de l’ordinateur. Sans elle, elle revient à l’ancienne carte. Ajoute `?rendu=gpu` à l’adresse pour forcer le nouveau moteur pendant un essai. `npm run test:carte` vérifie la position des terres, des mers et des étiquettes, le zoom et ce repli. `npm run test:portrait` vérifie la page de présentation à cinq tailles d’écran : pas de prénom à l’ouverture, clics, retour au groupe et mise en page.
 
 ## Sources des données
 
 - Fonds de carte et silhouettes de la démo — Natural Earth via [world-atlas](https://github.com/topojson/world-atlas), projections avec [D3 Geo](https://d3js.org/d3-geo).
 - Élévations — Mapzen, [Terrain Tiles sur AWS](https://registry.opendata.aws/terrain-tiles/).
+- Portrait de classe projeté — côtes, eau et frontières détaillées d’[OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, © contributeurs OpenStreetMap. Triangulation avec [earcut](https://github.com/mapbox/earcut) (ISC).
 - Images — [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/). Contient des données Copernicus Sentinel modifiées.
 - Population — Banque mondiale, population de 2023 et densité de 2022. ONU, *World Population Prospects 2019*.
 - Normales climatiques de 1991 à 2020 — Environnement et Changement climatique Canada, OMM, NOAA et Observatoire national d’Athènes. La démo reprend les températures mensuelles de Kuujjuaq fournies par ECCC.
