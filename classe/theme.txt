@@ -120,7 +120,7 @@ main[data-vue="accueil"] .portrait{display:flex}main[data-vue="accueil"] .scene{
 
 /* Une personne ou un lieu choisi, sinon les totaux du groupe. */
 .detail{min-width:0;border:1px solid var(--line);border-radius:var(--r);padding:.72em 1em;overflow:auto;display:flex;flex-direction:column;gap:.5em;line-height:1.3}
-.detail :is(h2,h3,p){margin:0}
+.detail :is(h2,h3,p){margin:0;text-wrap:pretty}
 .detail>p:only-child{margin:auto;color:var(--muted)}
 .bilan{flex:1;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-around;align-items:center}
 .bilan strong{display:block;font:800 2.75em/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-bottom:.12em}

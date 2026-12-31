@@ -28,7 +28,8 @@ async function geography(){
   a.fr=code?regions.of(code):a.properties.name;
   a.extent=d3.geoBounds(a)
  }
- places=data.cities.map(([name,country,x,y])=>({name,country,x,y,n:norm(name)}));
+ // « Ct 0003 » et ses semblables sont des secteurs de recensement, pas des lieux.
+ places=data.cities.filter(([name])=>!/^Ct \d/.test(name)).map(([name,country,x,y])=>({name,country,x,y,n:norm(name)}));
  for(const p of places)if(p.country==='Québec')local.add(p.n)
 }
 function coords(p){
@@ -80,7 +81,8 @@ const adminNames=[
 const hydroNames=[["Baie d’Hudson",-84.5,58.7],["Baie d’Ungava",-67.4,59.9],["Golfe du Saint-Laurent",-61.86,48.55],["Baie James",-80.55,53.35],["Saint-Laurent",-68.64,48.74],["Lac Saint-Jean",-72.04,48.56]];
 // Noms français pour l’écran du prof ; les arrondissements de très grandes villes sont laissés de côté.
 const frenchNames={"New York City":"New York","Saint Petersburg":"Saint-Pétersbourg","Alexandria":"Alexandrie","Cape Town":"Le Cap","Kolkata":"Calcutta","Riyadh":"Riyad","Addis Ababa":"Addis-Abeba","Dubai":"Dubaï","Manila":"Manille","Algiers":"Alger","Havana":"La Havane","Aleppo":"Alep","Hamburg":"Hambourg","Beirut":"Beyrouth","Bucharest":"Bucarest","Barcelona":"Barcelone","Damascus":"Damas","Kathmandu":"Katmandou","Copenhagen":"Copenhague","Köln":"Cologne","Frankfurt am Main":"Francfort","Genoa":"Gênes","Venice":"Venise","Sevilla":"Séville","Zaragoza":"Saragosse","Athens":"Athènes","Kraków":"Cracovie","Gdańsk":"Gdansk","The Hague":"La Haye","Antwerp":"Anvers","Gent":"Gand","Edinburgh":"Édimbourg","Philadelphia":"Philadelphie","New Orleans":"La Nouvelle-Orléans","Panama City":"Panamá","Tehran":"Téhéran","Baghdad":"Bagdad","Jeddah":"Djeddah","Makkah":"La Mecque","Kuwait City":"Koweït","Mogadishu":"Mogadiscio","Tashkent":"Tachkent","Yerevan":"Erevan","Tbilisi":"Tbilissi","Baku":"Bakou","Yangon":"Rangoun","Ho Chi Minh City":"Hô Chi Minh-Ville","Greater Sudbury":"Sudbury","Fes":"Fès","Marrakesh":"Marrakech","Tangier":"Tanger","Bern":"Berne","Zürich":"Zurich","Basel":"Bâle","Geneva":"Genève","Nicosia":"Nicosie","Jerusalem":"Jérusalem","Hannover":"Hanovre","Bremen":"Brême","Dresden":"Dresde","Ulan Bator":"Oulan-Bator","Kabul":"Kaboul","Constanţa":"Constanta","Thessaloníki":"Thessalonique","Málaga":"Malaga","Murcia":"Murcie"},boroughs=new Set(["Brooklyn", "Queens", "Manhattan", "The Bronx", "Staten Island", "Pudong", "Puxi", "Kowloon", "New Territories", "Hong Kong Island"]);
-let mainNames,local=new Set();
+let mainNames,local=new Set(),knownNames;
+const known=()=>knownNames||=new Set([...places.map(p=>p.n),...mainNames,...Object.values(frenchNames).map(norm)]);
 const mainCities=[['Trois-Rivières',-72.55,46.35],['Québec',-71.21,46.81],['Montréal',-73.57,45.51],['Rimouski',-68.52,48.45],['Gaspé',-64.48,48.83],['Saguenay',-71.05,48.43],['Sherbrooke',-71.89,45.4],['Rouyn-Noranda',-79.02,48.24],['Kuujjuaq',-68.4,58.1],['Chibougamau',-74.37,49.92],['Sept-Îles',-66.38,50.21],['Gatineau',-75.72,45.48],['Shawinigan',-72.75,46.56],['Drummondville',-72.49,45.88],['Victoriaville',-71.96,46.06],['Baie-Comeau',-68.15,49.22],['Matane',-67.53,48.85],['La Tuque',-72.78,47.44],['Val-d’Or',-77.79,48.1],['Sorel-Tracy',-73.12,46.04],['Joliette',-73.44,46.02],['Alma',-71.65,48.55],['Percé',-64.22,48.52],['Kuujjuarapik',-77.76,55.27],['Radisson',-77.62,53.79]];
 mainNames=new Set(mainCities.map(c=>norm(c[0])));
 let namesOn=true,viewChoice='monde',demo=false;
@@ -389,44 +391,65 @@ function chart(box,view,onPick,styleSelect){
  }
  // Positions des localités dans le plan, calculées une seule fois par carte.
  function towns(){
-  if(!located){located=[];for(const p of places){if(!worldMap&&(p.country!=='Québec'||mainNames.has(p.n)))continue;if(worldMap&&boroughs.has(p.name))continue;const q=project([p.x,p.y]);located.push([worldMap&&frenchNames[p.name]||p.name,q[0],q[1],p.n])}}
+  if(!located){located=[];for(const p of places){if(!worldMap&&(p.country!=='Québec'||mainNames.has(p.n)||p.name==='Laurentides'))continue;if(worldMap&&boroughs.has(p.name))continue;const q=project([p.x,p.y]);located.push([worldMap&&frenchNames[p.name]||p.name,q[0],q[1],p.n])}}
   return located
  }
- function references(avoid=[]){
+ function references(avoid=[],spots=[]){
   refsLayer.selectAll('*').remove();
   const ppk=worldMap?0:k*project.ppk,sz=onPick?(W<510?13:15):Math.max(15,Math.min(21,Math.round(W/74)));
   const used=avoid.map(v=>({...v,h:v.h||31}));
   const blocked=(l,t,w,h)=>l<6||t<6||l+w>W-6||t+h>H-6||used.some(r=>r.l<l+w+4&&l<r.l+r.w+4&&r.t<t+h+3&&t<r.t+r.h+3);
-  function write(word,x,y,type){
+  const named=new Set(),sites=[],gap=Math.max(44,W/20);
+  function write(word,x,y,type,r=0){
    if(!isInside([x,y]))return;
-   const city=type==='city',water=type==='water',size=sz+(city?0:1),font=water?'Times New Roman':'Inter';
+   const city=type==='city'||type==='spot',water=type==='water',size=sz+(city?0:1),font=water?'Times New Roman':'Inter';
    metric.font=(water?'italic ':'600 ')+size+'px "'+font+'",Arial';let w=Math.ceil(metric.measureText(word).width)+10,h=size+7;
-   let opts=type==='pin'?[[-w/2,-h-16],[-w/2,16],[16,-h/2],[-w-16,-h/2]]:city?[[8,-h/2],[-w-8,-h/2],[-w/2,-h-7],[-w/2,7]]:[[-w/2,-h/2]];
+   let opts=type==='pin'?[[-w/2,-h-16],[-w/2,16],[16,-h/2],[-w-16,-h/2]]:type==='spot'?[[r+5,-h/2],[-w-r-5,-h/2],[-w/2,-h-r-4],[-w/2,r+4]]:city?[[8,-h/2],[-w-8,-h/2],[-w/2,-h-7],[-w/2,7]]:[[-w/2,-h/2]];
    for(let [dx,dy] of opts){
     const l=x+dx,t=y+dy;if(blocked(l,t,w,h))continue;
-    if(city){if(blocked(x-3,y-3,6,6))return;follow(refsLayer.append('circle').attr('cx',x).attr('cy',y).attr('r',3.5).attr('fill','#204e57').attr('stroke','white').attr('stroke-width',1.5),x,y);used.push({l:x-4,t:y-4,w:8,h:8})}
+    if(type==='city'){if(blocked(x-3,y-3,6,6))return;follow(refsLayer.append('circle').attr('cx',x).attr('cy',y).attr('r',3.5).attr('fill','#204e57').attr('stroke','white').attr('stroke-width',1.5),x,y);used.push({l:x-4,t:y-4,w:8,h:8})}
     follow(refsLayer.append('text').attr('x',l+w/2).attr('y',t+h/2+size*.35).attr('text-anchor','middle').attr('font-size',size).attr('font-family',font).attr('font-style',water?'italic':'normal').attr('font-weight',water?400:600).style('stroke',water?'#d8f3f8':'#fbfcf4').style('stroke-opacity',.96).style('stroke-width',city?3.6:4).style('fill',water?'#135673':city?'#173e49':'#285a4c').text(word),x,y);
-    used.push({l,t,w,h});return true
+    used.push({l,t,w,h});if(city){named.add(norm(word));sites.push([x,y])}return true
    }
   }
   const bar=scaleBar();if(bar)used.push(bar);
+  // Les sources s’affichent en bas à droite dès qu’on s’approche : leur garder la place.
+  if(gpu&&(k>1.05||!credit.hidden)){const w=credit.offsetWidth||Math.min(440,W*.8);used.push({l:W-w-4,t:H-28,w:w+4,h:28})}
   if(onPick?box.dataset.names!=='yes':!namesOn)return;
+  // Les lieux de la classe d’abord, les plus nombreux en premier. Leur point est déjà dessiné.
+  const ours=side=>{
+   for(const s of spots.filter(s=>!side||s.side===side).sort((a,b)=>b.on-a.on||b.list.length-a.list.length)){
+    const word=s.p.name.replace(/^Près d(?:e |’)/,''),n=norm(word);
+    if(!named.has(n)&&known().has(n))write(word,...s.pos,'spot',s.r)
+   }
+  };
+  // Puis les autres villes, de la plus peuplée à la moins peuplée, assez loin des noms déjà écrits.
+  const others=()=>{
+   let left=Math.max(6,Math.round(W*H/62000));
+   for(const [name,a,b,n] of towns()){
+    if(worldMap&&k<30&&local.has(n)&&!mainNames.has(n)||named.has(n))continue;
+    const x=a*k+shift[0],y=b*k+shift[1];if(!isInside([x,y])||sites.some(([u,v])=>Math.hypot(u-x,v-y)<gap))continue;
+    if(write(name,x,y,'city')&&!--left)break
+   }
+  };
   if(worldMap){
    if(onPick&&pt&&isInside(xy(pt))){const longName=pt.name!==coords(pt)?pt.name:'';if(longName)write(longName,...xy(pt),'pin')}
    if(onPick&&k>1.5)for(const city of places.slice(0,1100)){if(city.country!=='Québec'){const [x,y]=xy(city);if(isInside([x,y]))write(city.name,x,y,'city')}}
-   if(onPick||k>1.6)for(let [name,x,y] of [['Montréal',-73.6,45.5],['Lima',-77,-12],['Paris',2.35,48.8],['Tokyo',139,35.7],['Sydney',151,-34],['Nairobi',36.8,-1.3]])write(name,...xy({x,y}),'city');
-   // En s’approchant, les villes voisines apparaissent, de la plus peuplée à la moins peuplée.
-   if(!onPick&&k>2.6){let left=Math.max(8,Math.round(W*H/52000));const seen=new Set();for(const c of mainCities.slice(0,k>12?25:12)){if(write(c[0],...xy({x:c[1],y:c[2]}),'city'))left--;seen.add(norm(c[0]))}for(const [name,a,b,n] of towns()){if(k<30&&local.has(n)&&!mainNames.has(n))continue;const x=a*k+shift[0],y=b*k+shift[1];if(!isInside([x,y])||seen.has(n))continue;seen.add(n);if(write(name,x,y,'city')&&!--left)break}}
+   if(onPick)for(let [name,x,y] of [['Montréal',-73.6,45.5],['Lima',-77,-12],['Paris',2.35,48.8],['Tokyo',139,35.7],['Sydney',151,-34],['Nairobi',36.8,-1.3]])write(name,...xy({x,y}),'city');
+   // De loin, le Québec est trop serré pour nommer les origines : seulement les destinations.
+   if(!onPick&&k>1.6)ours(k>2.6?'':'to');
+   if(!onPick&&k>2.6){for(const c of mainCities.slice(0,k>12?25:12))if(!named.has(norm(c[0])))write(c[0],...xy({x:c[1],y:c[2]}),'city');others()}
    return
   }
-  const markerCity=([name,x,y])=>write(name,...xy({x,y}),'city');
+  const markerCity=([name,x,y])=>named.has(norm(name))||write(name,...xy({x,y}),'city');
+  if(!onPick)ours();
   const regions=()=>{for(const [name,X,Y] of adminNames){const [x,y]=project.grid(X,Y);if(name.length*sz*.54>ppk*(name.length>17?335:260))continue;write(name,k*x+shift[0],k*y+shift[1],'admin')}};
   if(ppk<.62){for(let [name,X,Y] of adminNames.slice(0,2)){const [x,y]=project.grid(X,Y);write(name,k*x+shift[0],k*y+shift[1],'admin')}}
   if(ppk>=.54||onPick)mainCities.slice(0,12).forEach(markerCity);
   if(ppk>=.54&&ppk<1.8)regions();
   if(ppk>=.9)mainCities.slice(12).forEach(markerCity);
   for(let [name,x,y] of hydroNames.slice(0,ppk>2?6:ppk>.9?5:3))write(name,...xy({x,y}),'water');
-  if(ppk>=1.9)for(const [name,a,b] of towns()){const x=a*k+shift[0],y=b*k+shift[1];if(isInside([x,y]))write(name,x,y,'city')}
+  if(ppk>=1.9){if(!onPick)others();else for(const [name,a,b] of towns()){const x=a*k+shift[0],y=b*k+shift[1];if(isInside([x,y]))write(name,x,y,'city')}}
  }
  function refresh(play){
   clearTimeout(rest);stale=false;followers=[];laidOut={k,x:shift[0],y:shift[1],at:performance.now()};draw.attr('transform','translate('+shift+') scale('+k+')');
@@ -455,7 +478,7 @@ function chart(box,view,onPick,styleSelect){
   for(const [i,s] of spots.entries()){
    const [x,y]=s.pos,on=party.length?s.list.filter(a=>named.has(a.id)).length||s.list.length:s.list.length;
    // Le nombre s’écrit dans le point seulement quand aucun voisin ne le touche.
-   const alone=on>1&&near(s,digit*1.5).length===1,r=alone?digit*.8:radius[s.side]*(focus&&s.on?1.25:1),act=e=>{e.stopPropagation();choose(s)};
+   const alone=on>1&&near(s,digit*1.5).length===1,r=s.r=alone?digit*.8:radius[s.side]*(focus&&s.on?1.25:1),act=e=>{e.stopPropagation();choose(s)};
    follow(zones.append('circle').attr('class','cible').attr('cx',x).attr('cy',y).attr('r',s.side==='to'?22:12).on('click',act),x,y);
    const g=labels.append('g').attr('class','point '+(s.side==='to'?'vers':'de')+(s.on?'':' efface')).attr('role','button').attr('tabindex',0).attr('aria-label',(s.side==='to'?'Destination : ':'Origine : ')+s.p.name+', '+people(s.list.length)).on('click',act).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act(e)}});
    g.append('circle').attr('cx',x).attr('cy',y).attr('r',r);
@@ -487,7 +510,7 @@ function chart(box,view,onPick,styleSelect){
    g.append('text').attr('x',l+8).attr('y',t+ht*.5+size*.35).attr('font-size',size).text(word);
    follow(g,x,y)
   }
-  references([...used.map(r=>({h:ht,...r})),...spots.map(o=>({l:o.pos[0]-9,t:o.pos[1]-9,w:18,h:18}))]);
+  references([...used.map(r=>({h:ht,...r})),...spots.map(o=>({l:o.pos[0]-o.r-1,t:o.pos[1]-o.r-1,w:2*o.r+2,h:2*o.r+2}))],spots);
  }
  // Trajet d’une seule personne, par le plus court chemin sur le globe. Il avance de l’origine vers la destination.
  function trace({record:r},animate,epoch){

@@ -38,6 +38,12 @@ const sizes=[[1920,1080],[1366,768],[1180,820],[820,1180],[390,664]];
   // Québec : mêmes choix, autre cadre, sans recharger la page.
   await p.click('[data-view=quebec]');await p.waitForSelector('#screen[data-view=sud] .point');await anonymous(p,when+', Québec');
   assert.equal(await text(p,'#projection'),'Québec Lambert · EPSG:32198');
+  // Les villes d’où viennent les gens portent leur nom, avant les petites localités. Aucun secteur de recensement.
+  const written=()=>p.locator('#screen .repères text').allTextContents();
+  if(size[0]>1000)for(const city of ['Trois-Rivières','Shawinigan','Québec','Montréal','Sherbrooke'])assert.ok((await written()).includes(city),when+' : '+city+' est nommée');
+  await p.evaluate(()=>activeMap.look({k:3,at:[-72.2,46.4]}));await p.waitForTimeout(700);
+  const near=await written();assert.ok((size[0]<1000||near.includes('Trois-Rivières'))&&near.length>3&&near.length<34&&!near.some(n=>/^Ct \d/.test(n)),when+' : '+near.join(', '));
+  assert.equal(new Set(near).size,near.length,when+' : aucun nom en double');await p.click('#resetMap');await p.waitForTimeout(500);
   await p.click('#barres-from button:has-text("Mauricie")');assert.match(await text(p,'#detail'),/^Mauricie 8 personnes/);
   await p.keyboard.press('r');await anonymous(p,when+', touche R');
   const over=await p.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,document.documentElement.scrollHeight-innerHeight]);
